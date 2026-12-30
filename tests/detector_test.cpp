@@ -22,6 +22,26 @@ void checkPhoto(Detector& detector, const cv::Mat& photo) {
     require(rows.size() == 1 && rows[0].color == Color::Red && rows[0].number() == 1 &&
             rows[0].label == Label::One && rows[0].score > 0.9f, "Red 1 recognition");
     require(detector.detect(image, Color::Blue).empty(), "Color filtering");
+    const auto& plate = rows.front();
+    const auto armors = detector.detectArmors(image);
+    require(armors.size() == 1 && armors.front().points.size() == 4, "Missing four-point armor");
+    const auto& armor = armors.front();
+    require(armor.points == plate.points && armor.center == plate.center &&
+            armor.name == plate.label && armor.color == plate.color &&
+            armor.confidence == plate.score && armor.box.contains(armor.center), "Armor fields");
+    require(armor.points[0].x < armor.points[1].x && armor.points[1].y < armor.points[2].y &&
+            armor.points[2].x > armor.points[3].x && armor.points[3].y > armor.points[0].y,
+            "Unexpected point order");
+    require(detector.detect(image, Color::Red, false).front().points.empty(), "Disabled fit");
+    auto bad = plate;
+    std::swap(bad.box[2], bad.box[3]);
+    require(!fitRimCorners(image, bad) && bad.points.empty(), "Crossed or stale points");
+    const cv::Rect area(230, 275, 100, 100);
+    const auto roi = detector.detectArmors(image(area));
+    require(roi.size() == 1, "Missing ROI fit");
+    for (int j = 0; j < 4; ++j)
+        require(cv::norm(roi.front().points[j] + cv::Point2f(area.tl()) - plate.points[j]) < 0.1,
+                "Wrong ROI coordinate system");
     drawPlates(image, rows);
     require(cv::norm(photo, image, cv::NORM_INF) > 0, "Empty visualization");
 
@@ -46,6 +66,7 @@ void checkColors(Detector& detector, const cv::Mat& photo) {
         const auto one = detector.detect(image, color);
         require(one.size() == 1 && one[0].color == color && one[0].number() == 1 &&
                 both[i].color == color && both[i].box == one[0].box, "Single-color detection");
+        require(one[0].points.size() == 4 && both[i].points == one[0].points, "Team rim fit");
         cv::Point2f center{};
         for (const auto& p : one[0].box) center += p * 0.25f;
         require(cv::norm(center - cv::Point2f(i ? 145 : 45, i ? 96 : 61)) < 3,

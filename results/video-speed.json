@@ -1,10 +1,10 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "os": "Windows x64",
   "cpu": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
   "compiler": "MSVC 19.43, Release",
   "opencv": "4.10.0",
-  "timing": "Wall time from process launch to exit, including decoding, detection, classification, drawing, MP4 encoding and JSONL output. Each mode warmed up once, then alternated for three runs. Output verified against results/red-3.jsonl outside the timer.",
+  "timing": "Wall time from process launch to exit, including decoding, detection, classification, four-point fitting, drawing, MP4 encoding and JSONL output. Each mode warmed up once, then alternated for three runs. Output verified against results/red-3.jsonl outside the timer.",
   "video": "examples/red-3.mp4",
   "input_fps": 30,
   "resolution": [
@@ -15,50 +15,56 @@
     {
       "run": 1,
       "color": "both",
-      "seconds": 6.936916,
-      "throughput_fps": 129.452,
+      "seconds": 7.141917,
+      "throughput_fps": 125.737,
       "frames": 898,
-      "video_bytes": 13485900
+      "four_point_fits": 914,
+      "video_bytes": 13771966
     },
     {
       "run": 1,
       "color": "red",
-      "seconds": 5.82871,
-      "throughput_fps": 154.065,
+      "seconds": 6.001724,
+      "throughput_fps": 149.624,
       "frames": 898,
-      "video_bytes": 13485900
+      "four_point_fits": 914,
+      "video_bytes": 13771966
     },
     {
       "run": 2,
       "color": "both",
-      "seconds": 6.938376,
-      "throughput_fps": 129.425,
+      "seconds": 7.495879,
+      "throughput_fps": 119.799,
       "frames": 898,
-      "video_bytes": 13485900
+      "four_point_fits": 914,
+      "video_bytes": 13771966
     },
     {
       "run": 2,
       "color": "red",
-      "seconds": 5.878093,
-      "throughput_fps": 152.771,
+      "seconds": 6.345907,
+      "throughput_fps": 141.509,
       "frames": 898,
-      "video_bytes": 13485900
+      "four_point_fits": 914,
+      "video_bytes": 13771966
     },
     {
       "run": 3,
       "color": "both",
-      "seconds": 6.905163,
-      "throughput_fps": 130.048,
+      "seconds": 7.112126,
+      "throughput_fps": 126.263,
       "frames": 898,
-      "video_bytes": 13485900
+      "four_point_fits": 914,
+      "video_bytes": 13771966
     },
     {
       "run": 3,
       "color": "red",
-      "seconds": 5.936063,
-      "throughput_fps": 151.279,
+      "seconds": 6.161347,
+      "throughput_fps": 145.747,
       "frames": 898,
-      "video_bytes": 13485900
+      "four_point_fits": 914,
+      "video_bytes": 13771966
     }
   ],
   "commands": [

@@ -1,0 +1,156 @@
+#include "armor27/detector.hpp"
+#include "../examples/pnp.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <numeric>
+#include <stdexcept>
+
+#include <opencv2/imgproc.hpp>
+
+using namespace armor27;
+namespace {
+// Synthetic camera and panel. Neither is a measurement of the real hardware.
+constexpr double W = 0.100, H = 0.088;
+const cv::Matx33d K(470, 0, 127.5, 0, 475, 103.5, 0, 0, 1);
+const cv::Mat D = (cv::Mat_<double>(1, 5) << -0.08, 0.03, 0.001, -0.002, 0);
+const std::vector<cv::Point3d> model{{0, W/2, H/2}, {0, -W/2, H/2},
+                                    {0, -W/2, -H/2}, {0, W/2, -H/2}};
+
+void require(bool good, const char* message) {
+    if (!good) throw std::runtime_error(message);
+}
+
+// Draw at 4x resolution, accounting for the half-pixel offset of area averaging.
+// Shorten the straight sides so the true intersections are never directly lit.
+cv::Mat render(const std::vector<cv::Point2d>& truth, Color color, int variant, int missing = -1) {
+    constexpr int scale = 4;
+    cv::Mat high(208 * scale, 256 * scale, CV_8UC3, cv::Scalar::all(18));
+    const auto led = color == Color::Red ? cv::Scalar(26, 48, 246) : cv::Scalar(246, 48, 26);
+    const auto pixel = [=](cv::Point2d p) {
+        return cv::Point(p * scale + cv::Point2d(1.5, 1.5));
+    };
+    const int thickness = std::max(4, cvRound(0.025 * scale * cv::norm(truth[0] - truth[3])));
+    for (int i = 0; i < 4; ++i) {
+        if (i == missing) continue;
+        const auto a = truth[i], b = truth[(i + 1) % 4], c = truth[(i + 2) % 4];
+        auto at = [&](double f) { return pixel(a + (b - a) * f); };
+        if (variant == 1) {
+            for (int k = 2; k <= 24; ++k)
+                cv::circle(high, at(k / 26.), thickness / 2, led, cv::FILLED, cv::LINE_AA);
+        } else if (variant == 2) {
+            cv::line(high, at(0.08), at(0.39), led, thickness, cv::LINE_AA);
+            cv::line(high, at(0.53), at(0.92), led, thickness, cv::LINE_AA);
+        } else {
+            cv::line(high, at(0.08), at(0.92), led, thickness, cv::LINE_AA);
+        }
+        if ((i + 1) % 4 != missing)
+            cv::line(high, at(0.92), pixel(b + (c - b) * 0.08), led, thickness, cv::LINE_AA);
+    }
+    // Interior strokes and local glare compete against the rim.
+    auto glyph = [&](double x, double y) {
+        return pixel((truth[0] * (1-x) + truth[1] * x) * (1-y) +
+                     (truth[3] * (1-x) + truth[2] * x) * y);
+    };
+    for (double y : {0.185, 0.5, 0.815})
+        cv::line(high, glyph(0.27, y), glyph(0.73, y), led, 2 * thickness);
+    cv::line(high, glyph(0.73, 0.185), glyph(0.73, 0.815), led, 2 * thickness);
+    if (variant == 3) cv::circle(high, glyph(0.68, 0.01), 3 * thickness, {255,255,255}, cv::FILLED);
+    cv::Mat frame;
+    cv::resize(high, frame, {256, 208}, 0, 0, cv::INTER_AREA);
+    cv::GaussianBlur(frame, frame, {7, 7}, variant == 3 ? 1.25 : 0.65);
+    if (variant >= 2) {
+        cv::Mat noise(frame.size(), CV_16SC3);
+        cv::RNG rng(42 + variant);
+        rng.fill(noise, cv::RNG::NORMAL, 0, 4);
+        cv::add(frame, noise, frame, cv::noArray(), CV_8UC3);
+    }
+    return frame;
+}
+
+// Derive a coarse box only from observed pixels. Do not pass the projections
+// to the fitter. Isolation from glyph acceptance keeps the denominator fixed.
+Plate candidate(const cv::Mat& frame, Color color) {
+    cv::Mat mask;
+    cv::extractChannel(frame, mask, color == Color::Red ? 2 : 0);
+    std::vector<cv::Point> lit;
+    cv::findNonZero(mask > 55, lit);
+    auto r = cv::minAreaRect(lit);
+    Corners box;
+    r.points(box.data());
+    auto start = std::min_element(box.begin(), box.end(), [](auto a, auto b) {
+        return a.x + a.y < b.x + b.y;
+    });
+    std::rotate(box.begin(), start, box.end());
+    return Plate{color, Label::Unknown, 0, box};
+}
+
+double p95(std::vector<double> values) {
+    std::sort(values.begin(), values.end());
+    return values.at(size_t(std::ceil(values.size() * 0.95)) - 1);
+}
+
+void test() {
+    cv::setNumThreads(1);
+    const cv::Matx33d front(0, -1, 0, 0, 0, -1, 1, 0, 0);
+    int n = 0, accepted = 0, missing = 0, falseFits = 0;
+    std::vector<double> errors, depths, reprojections;
+    for (const auto color : {Color::Red, Color::Blue})
+    for (int height : {32, 56, 96, 136})
+    for (double yaw : {-55., -30., -10., 0., 22., 48.})
+    for (double roll : {-14., 0., 12.}) {
+        cv::Matx33d rotation;
+        cv::Rodrigues(cv::Vec3d(roll * 0.65, yaw, roll) * (CV_PI / 180), rotation);
+        cv::Vec3d r;
+        cv::Rodrigues(rotation * front, r);
+        const cv::Vec3d t(0.004, -0.002, K(1, 1) * H / height);
+        std::vector<cv::Point2d> truth;
+        cv::projectPoints(model, r, t, K, D, truth);
+        for (int variant = 0; variant < 4; ++variant) {
+            ++n;
+            const auto frame = render(truth, color, variant);
+            auto plate = candidate(frame, color);
+            if (variant == 0) {
+                for (int side = 0; side < 4; ++side) {
+                    ++missing;
+                    const auto broken = render(truth, color, 0, side);
+                    auto stale = plate;
+                    stale.points.assign(4, {1, 2});
+                    if (fitRimCorners(broken, stale)) ++falseFits;
+                    else require(stale.points.empty() && stale.min_inliers == 0,
+                                 "Stale points after a failed fit");
+                }
+            }
+            if (!fitRimCorners(frame, plate)) continue;
+            ++accepted;
+            require(plate.points.size() == 4 && plate.min_inliers >= 22 &&
+                    std::isfinite(plate.fit_rms_px), "Incomplete fit");
+            for (int j = 0; j < 4; ++j)
+                errors.push_back(cv::norm(cv::Point2d(plate.points[j]) - truth[j]));
+            const auto poses = rim_pnp::solve(plate.points, K, D, W, H);
+            require(!poses.empty(), "Missing pose");
+            reprojections.push_back(poses.front().reprojection_rms_px);
+            depths.push_back(std::abs(poses.front().tvec_m[2] / t[2] - 1));
+        }
+    }
+    require(accepted > 0, "No corner fits");
+    const auto mean = std::accumulate(errors.begin(), errors.end(), 0.) / errors.size();
+    std::cout << "{\n  \"cases\": " << n << ", \"fitted\": " << accepted
+              << ", \"corners\": " << errors.size() << ",\n  \"mean_px\": " << mean
+              << ", \"p95_px\": " << p95(errors) << ", \"max_px\": " << *std::max_element(errors.begin(), errors.end())
+              << ",\n  \"p95_reprojection_rms_px\": " << p95(reprojections)
+              << ", \"p95_relative_depth_error\": " << p95(depths)
+              << ",\n  \"missing_edge_cases\": " << missing << ", \"false_fits\": " << falseFits << "\n}\n";
+    require(accepted >= 0.93 * n && p95(errors) < 1 && *std::max_element(errors.begin(), errors.end()) < 3,
+            "Poor corner accuracy or coverage");
+    require(p95(depths) < 0.03 && p95(reprojections) < 1, "Poor synthetic pose");
+    require(missing > 0 && !falseFits, "Inferred a missing edge");
+    require(rim_pnp::solve({}, K, D, W, H).empty(), "Invalid quad yielded a pose");
+}
+}  // namespace
+
+int main() {
+    try { test(); }
+    catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
+}

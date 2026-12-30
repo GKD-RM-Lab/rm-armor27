@@ -56,7 +56,7 @@ void benchmark(const Options& o) {
     cap.release();
     cap.open(o.source.string());
     std::vector<double> times, combined;
-    size_t boxes = 0;
+    size_t boxes = 0, fitted = 0;
     cv::Size size;
     const auto started = Clock::now();
     while (cap.read(frame)) {
@@ -69,6 +69,7 @@ void benchmark(const Options& o) {
         const auto end = Clock::now();
         times.push_back(ms(tick, end));
         boxes += plates.size();
+        for (const auto& plate : plates) fitted += plate.points.size() == 4;
         if (simulate) combined.push_back(ms(before, end));
         else armor27::drawPlates(frame, plates);
     }
@@ -81,7 +82,8 @@ void benchmark(const Options& o) {
               << "\",\n  \"opencv\": \"" << CV_VERSION << "\",\n  \"opencv_threads\": " << cv::getNumThreads()
               << ",\n  \"resolution\": [" << size.width << ", " << size.height << "],\n  \"color\": \""
               << toString(o.color) << "\",\n  \"warmup_frames\": " << std::min<size_t>(warmup, n)
-              << ",\n  \"n\": " << n << ",\n  \"total_boxes\": " << boxes << ",\n  \"mean_detector_ms\": " << mean
+              << ",\n  \"n\": " << n << ",\n  \"total_boxes\": " << boxes
+              << ",\n  \"four_point_fits\": " << fitted << ",\n  \"mean_detector_ms\": " << mean
               << ",\n  \"median_detector_ms\": " << percentile(times, 0.5)
               << ",\n  \"p95_detector_ms\": " << percentile(times, 0.95)
               << ",\n  \"detector_fps\": " << 1000 / mean;

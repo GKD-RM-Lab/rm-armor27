@@ -86,4 +86,51 @@ void process(armor27::Detector& detector, const cv::Mat& frame) {
 
 每个处理线程在循环外创建一个 `armor27::Detector` 并复用。`detect` 不修改输入，每帧独立判断。只搜蓝色时传 `armor27::Color::Blue`，省略颜色时同时搜索两方。需要可视化时调用 `armor27::drawPlates(frame, plates)`，它会在可写的图像上绘制标注。
 
-每个 `Plate` 包含 `color`、`label`、`score` 和 `box`。`plate.number()` 返回 `std::optional<int>`。`box` 保留浮点坐标，导出 JSONL 时才取整。详见[接口定义](../include/armor27/detector.hpp)、[候选框检测](../src/detector.cpp)和[分类实现](../src/classifier.cpp)。
+每个 `Plate` 包含 `color`、`label`、`score`、`box` 和 `points`。`plate.number()` 返回 `std::optional<int>`。`box` 保留浮点坐标，导出 JSONL 时才取整。详见[接口定义](../include/armor27/detector.hpp)、[候选框检测](../src/detector.cpp)和[分类实现](../src/classifier.cpp)。
+
+## 四角点与 PnP
+
+需要可靠的四点集合时，每帧只调一次 `detector.detectArmors(frame)`，返回 `std::list<armor27::Armor>`。其中每个元素都有四个灯框交点，类别可能为 `Label::Unknown`。如果还需要无角点的分类结果，改用 `detector.detect(frame)`，在调用 PnP 前检查 `plate.points.size() == 4`。两种调用都会进行整帧检测。
+
+| `Armor` 字段 | 类型和含义 |
+| --- | --- |
+| `points` | `std::vector<cv::Point2f>`，顺序为左上、右上、右下、左下，单位为输入图像像素 |
+| `center`、`center_norm` | `cv::Point2f`，分别为四点均值和 `(center.x / cols, center.y / rows)` |
+| `color`、`name`、`confidence` | 队色、类别和模板相似度。相似度无法当作概率使用 |
+| `box` | `cv::Rect`，包围旋转候选框的轴对齐矩形。`Plate::box` 和视频 JSONL 的 `box` 仍保留四个外框顶点 |
+| `fit_rms_px`、`min_inliers` | 各边内点合计的正交拟合残差 RMS 和最弱边内点数 |
+
+坐标系与传入的 `cv::Mat` 一致。传整帧得到原图坐标。若传子图，先把 ROI 左上角偏移加回 `points` 再用整帧内参。`center_norm` 是相对图幅的位置，不能作去畸变后的相机坐标使用。只需要分类时可用 `detector.detect(frame, color, false)` 关闭拟合。独立的 `Classifier` 默认只做分类，链接完整库后可调用 `armor27::fitRimCorners(frame, plate)` 单独补做拟合。
+
+### 物点与像点一一对应
+
+以装甲板灯框中心为原点，正对装甲板时，物体坐标的正 Y 向左、正 Z 向上。设 `W` 为左右两条灯框中心线间距，`H` 为上下两条中心线间距，均用米。请实测这两个距离，外壳、受击区、灯框外沿和旧灯条尺寸都不能直接代入。
+
+| 索引 | 图像位置 | 物体坐标 `(X, Y, Z)` |
+| --- | --- | --- |
+| 0 | 左上 | `(0, +W/2, +H/2)` |
+| 1 | 右上 | `(0, -W/2, +H/2)` |
+| 2 | 右下 | `(0, -W/2, -H/2)` |
+| 3 | 左下 | `(0, +W/2, -H/2)` |
+
+[示例头文件](../examples/pnp.hpp)可直接复制到应用里，使用时再链接 `opencv_calib3d`。`camera_matrix` 和 `distort_coeffs` 应来自当前分辨率和镜头的标定。已校正且采用新相机矩阵的画面请传入新内参和空畸变系数。
+
+```cpp
+#include <armor27/detector.hpp>
+#include "pnp.hpp"
+#include <iostream>
+
+void process(armor27::Detector& detector, const cv::Mat& frame,
+             const cv::Matx33d& camera_matrix, const cv::Mat& distort_coeffs,
+             double width_m, double height_m) {
+    for (const auto& armor : detector.detectArmors(frame)) {
+        const auto poses = rim_pnp::solve(armor.points, camera_matrix, distort_coeffs,
+                                          width_m, height_m);
+        for (const auto& pose : poses) {
+            std::cout << pose.tvec_m << "  rms_px=" << pose.reprojection_rms_px << '\n';
+        }
+    }
+}
+```
+
+示例用 `SOLVEPNP_IPPE` 求解平面四点，过滤非有限值和角点落在相机后方的解，按重投影均方根误差从小到大返回。`tvec_m` 是灯框中心在相机系中的位置，`rvec` 把物体坐标旋转到相机坐标。若两个候选误差接近，单帧难以确定倾斜方向，应结合多帧一致性判断。不同规格的灯框需分别提供对应的实测尺寸。视频工具只写出二维坐标，不默认指定相机或装甲板尺寸。

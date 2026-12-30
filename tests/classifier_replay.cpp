@@ -24,6 +24,13 @@ int main(int argc, char** argv) {
         while (video.read(frame)) {
             ++frames;
             for (const auto& expected : detector.detect(frame)) {
+                // The dim reflection above the top LEDs must not win the fit.
+                if (frames == 1 || frames == 784) {
+                    const double top = frames == 1 ? 469.5 : 420.5;
+                    if (expected.points.size() != 4 || std::abs(expected.points[0].y - top) > 1 ||
+                        std::abs(expected.points[1].y - top) > 1)
+                        throw std::runtime_error("Top LED centerline lost to reflection");
+                }
                 // Only time recognition using the original floating-point corners.
                 const auto begin = Clock::now();
                 const auto p = classifier.classify(frame, expected.box);

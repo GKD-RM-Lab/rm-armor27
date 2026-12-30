@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
 #include <opencv2/core.hpp>
 
@@ -19,6 +20,12 @@ struct Plate {
     Label label;
     float score;  // Unrounded template similarity, not a probability.
     Corners box;  // Pixels in the coordinate system of the supplied image.
+    // Detector output. Empty for classification alone or an unreliable fit.
+    // Four LED centerline intersections in image pixels, TL, TR, BR, BL.
+    std::vector<cv::Point2f> points{};
+    cv::Point2f center{}, center_norm{};  // Mean of points and (x/cols, y/rows).
+    float fit_rms_px{};  // Orthogonal residual of inliers, in input pixels.
+    int min_inliers{};   // Weakest line, out of 48 profiles per side.
 
     std::optional<int> number() const noexcept;
 };

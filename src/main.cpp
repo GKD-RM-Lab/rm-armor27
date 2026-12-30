@@ -21,6 +21,7 @@ const char* usage =
     "       armor27_cli IMAGE [-o FILE.jsonl|-] [--preview FILE.png] [--color COLOR]\n\n"
     "A video alone creates outputs/<video-name>/annotated.mp4 and detections.jsonl\n"
     "beside the input. Repeated runs use a numbered folder. Video output is silent.\n"
+    "points contains TL, TR, BR, BL in input pixels, or [] if the rim fit failed.\n"
     "With explicit file options, only requested files are written. Use -o - for stdout.\n";
 
 Options parse(int argc, char** argv) {
@@ -78,6 +79,10 @@ void prepareOutput(const fs::path& path, const fs::path& source, const std::stri
     if (path.has_parent_path()) fs::create_directories(path.parent_path());
 }
 
+void writePoint(std::ostream& out, cv::Point2f p) {
+    out << '[' << p.x << ',' << p.y << ']';
+}
+
 void jsonLine(std::ostream& out, int index, const std::vector<armor27::Plate>& plates) {
     out << "{\"frame\":" << index << ",\"plates\":[";
     bool first = true;
@@ -93,7 +98,21 @@ void jsonLine(std::ostream& out, int index, const std::vector<armor27::Plate>& p
             if (i) out << ',';
             out << '[' << cvRound(p.box[i].x) << ',' << cvRound(p.box[i].y) << ']';
         }
-        out << "]}";
+        out << "],\"points\":[";
+        for (size_t i = 0; i < p.points.size(); ++i) {
+            if (i) out << ',';
+            writePoint(out, p.points[i]);
+        }
+        out << ']';
+        if (p.points.size() == 4) {
+            out << ",\"center\":";
+            writePoint(out, p.center);
+            out << ",\"center_norm\":" << std::setprecision(6);
+            writePoint(out, p.center_norm);
+            out << ",\"fit_rms_px\":" << std::setprecision(3) << p.fit_rms_px
+                << ",\"min_inliers\":" << p.min_inliers;
+        }
+        out << '}';
     }
     out << "]}\n";
 }
@@ -151,13 +170,16 @@ void run(Options o) {
                   << "JSONL   " << o.output.string() << '\n';
     }
     int index = 0;
-    std::size_t candidates = 0, classified = 0;
+    std::size_t candidates = 0, classified = 0, fitted = 0;
     do {
         auto plates = detector.detect(image, o.color);
         jsonLine(out, index++, plates);
         if (automatic) {
             candidates += plates.size();
-            for (const auto& plate : plates) classified += plate.label != armor27::Label::Unknown;
+            for (const auto& plate : plates) {
+                classified += plate.label != armor27::Label::Unknown;
+                fitted += plate.points.size() == 4;
+            }
             if (index % 100 == 0) std::cerr << "\rProcessed " << index << " frames";
         }
         if (!o.preview.empty()) {
@@ -180,7 +202,8 @@ void run(Options o) {
     }
     if (automatic) {
         std::cerr << "\rProcessed " << index << " frames, " << candidates << " candidates, "
-                  << classified << " classified, " << candidates - classified << " unknown\n";
+                  << classified << " classified, " << candidates - classified << " unknown, "
+                  << fitted << " with four corners\n";
     }
 }
 }  // namespace

@@ -36,12 +36,47 @@ void compare(const cv::FileNode& p, const cv::FileNode& q) {
             require(b[i][j].isInt() && std::abs(double(a[i][j]) - double(b[i][j])) <= 1,
                     "Vertex moved by more than a pixel");
     }
+    const auto expected = p["points"], points = q["points"];
+    require(expected.isSeq() && points.isSeq() && expected.size() == points.size() &&
+            (points.size() == 0 || points.size() == 4), "Expected zero or four fitted points");
+    if (!points.size()) {
+        require(q["center"].empty() && q["center_norm"].empty() && q["fit_rms_px"].empty() &&
+                q["min_inliers"].empty(), "Stale fit diagnostics");
+        return;
+    }
+    cv::Point2d corners[4], center{};
+    for (int i = 0; i < 4; ++i) {
+        require(points[i].isSeq() && points[i].size() == 2, "Invalid fitted point");
+        for (int j = 0; j < 2; ++j) {
+            require(points[i][j].isReal() &&
+                    std::abs(double(expected[i][j]) - double(points[i][j])) < 0.2,
+                    "Fitted point changed or lost precision");
+        }
+        corners[i] = {double(points[i][0]), double(points[i][1])};
+        center += corners[i] * 0.25;
+    }
+    for (int i = 0; i < 4; ++i) {
+        const auto a = corners[i], b = corners[(i + 1) % 4], c = corners[(i + 2) % 4];
+        require((b - a).cross(c - b) > 0, "Mirrored or nonconvex rim");
+    }
+    for (const auto key : {"center", "center_norm"}) {
+        require(q[key].isSeq() && q[key].size() == 2, "Missing center");
+        for (int j = 0; j < 2; ++j)
+            require(std::abs(double(q[key][j]) - double(p[key][j])) <
+                    (std::string(key) == "center" ? 0.2 : 0.0005), "Center changed");
+    }
+    require(std::abs(double(q["center"][0]) - center.x) < 0.0011 &&
+            std::abs(double(q["center"][1]) - center.y) < 0.0011, "Center does not match points");
+    require(q["fit_rms_px"].isReal() && double(q["fit_rms_px"]) >= 0 &&
+            std::abs(double(q["fit_rms_px"]) - double(p["fit_rms_px"])) < 0.15 &&
+            int(q["min_inliers"]) >= 22 && int(q["min_inliers"]) <= 48, "Invalid fit quality");
 }
 }  // namespace
 
 int main(int argc, char** argv) {
     int frame = 0;
     size_t boxes = 0, threes = 0, unknown = 0, withThree = 0, withTwo = 0;
+    size_t fitted = 0, framesWithFit = 0, framesWithTwoFits = 0;
     try {
         require(argc == 3 || argc == 4,
                 "Usage: armor27_check reference.jsonl actual.jsonl [annotated-red-3.mp4]");
@@ -55,12 +90,16 @@ int main(int argc, char** argv) {
                     "Invalid frame index");
             const auto expected = ref["plates"], plates = row["plates"];
             require(plates.isSeq() && expected.size() == plates.size(), "Candidate count changed");
-            int count = 0;
+            int count = 0, fits = 0;
             for (int j = 0; j < int(plates.size()); ++j) {
                 compare(expected[j], plates[j]);
+                fits += plates[j]["points"].size() == 4;
                 count += plates[j]["name"].string() == "three" && plates[j]["color"].string() == "red";
                 unknown += plates[j]["name"].string() == "unknown";
             }
+            fitted += fits;
+            framesWithFit += fits > 0;
+            framesWithTwoFits += fits == 2;
             boxes += plates.size();
             threes += count;
             withThree += count > 0;
@@ -88,7 +127,9 @@ int main(int argc, char** argv) {
         std::cout << "{\n  \"frames\": " << frame << ",\n  \"with_red_3\": " << withThree
                   << ",\n  \"with_two_red_3s\": " << withTwo << ",\n  \"red_3_boxes\": " << threes
                   << ",\n  \"unclassified_boxes\": " << unknown
-                  << ",\n  \"other_typed_boxes\": " << boxes - threes - unknown << "\n}\n";
+                  << ",\n  \"other_typed_boxes\": " << boxes - threes - unknown
+                  << ",\n  \"four_point_fits\": " << fitted << ",\n  \"frames_with_fit\": " << framesWithFit
+                  << ",\n  \"frames_with_two_fits\": " << framesWithTwoFits << "\n}\n";
     } catch (const std::exception& e) {
         std::cerr << "Frame " << frame << ": " << e.what() << '\n';
         return 1;

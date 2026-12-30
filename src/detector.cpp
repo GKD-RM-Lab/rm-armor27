@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <opencv2/imgproc.hpp>
 
@@ -66,7 +67,7 @@ void makeMask(const cv::Mat& bgr, cv::Mat& mask, Threshold t) {
 
 }  // namespace
 
-std::vector<Plate> Detector::detect(const cv::Mat& bgr, Color color) {
+std::vector<Plate> Detector::detect(const cv::Mat& bgr, Color color, bool fitCorners) {
     if (bgr.empty() || bgr.dims != 2 || bgr.type() != CV_8UC3)
         throw std::invalid_argument("Expected a nonempty CV_8UC3 BGR image");
     if (color != Color::Both && color != Color::Red && color != Color::Blue)
@@ -112,10 +113,24 @@ std::vector<Plate> Detector::detect(const cv::Mat& bgr, Color color) {
             const float aspect = static_cast<float>(cv::norm(box[1] - box[0]) /
                                                     cv::norm(box[2] - box[1]));
             if (aspect <= 0.28f || aspect >= 1.65f) continue;
-            if (auto plate = classifier_.classify(bgr, box, team)) results.push_back(*plate);
+            if (auto plate = classifier_.classify(bgr, box, team)) {
+                if (fitCorners) fitRimCorners(bgr, *plate);
+                results.push_back(std::move(*plate));
+            }
         }
     }
     return results;
+}
+
+std::list<Armor> Detector::detectArmors(const cv::Mat& bgr, Color color) {
+    std::list<Armor> armors;
+    for (auto& p : detect(bgr, color)) {
+        if (p.points.size() != 4) continue;
+        const auto rect = cv::boundingRect(p.box) & cv::Rect({}, bgr.size());
+        armors.push_back({p.color, p.label, p.score, rect, std::move(p.points), p.center,
+                          p.center_norm, p.fit_rms_px, p.min_inliers});
+    }
+    return armors;
 }
 
 void drawPlates(cv::Mat& bgr, const std::vector<Plate>& plates) {
@@ -130,6 +145,14 @@ void drawPlates(cv::Mat& bgr, const std::vector<Plate>& plates) {
         }
         std::vector<cv::Point> pts(plate.box.begin(), plate.box.end());
         cv::polylines(bgr, pts, true, {243, 248, 250}, 1, cv::LINE_AA);
+        if (plate.points.size() == 4) {
+            const auto& corners = plate.points;
+            for (size_t i = 0; i < corners.size(); ++i) {
+                const auto dot = i == 0 ? cv::Scalar(0, 222, 255) : cv::Scalar(246, 230, 55);
+                cv::circle(bgr, corners[i], 4, {20, 16, 16}, cv::FILLED, cv::LINE_AA);
+                cv::circle(bgr, corners[i], 2, dot, cv::FILLED, cv::LINE_AA);
+            }
+        }
         const auto font = cv::FONT_HERSHEY_SIMPLEX;
         const double scale = text.size() == 1 ? 0.70 : 0.46;
         const int weight = text.size() == 1 ? 2 : 1;

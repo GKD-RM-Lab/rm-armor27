@@ -4,5 +4,8 @@
   "with_two_red_3s": 431,
   "red_3_boxes": 1329,
   "unclassified_boxes": 99,
-  "other_typed_boxes": 0
+  "other_typed_boxes": 0,
+  "four_point_fits": 914,
+  "frames_with_fit": 890,
+  "frames_with_two_fits": 24
 }

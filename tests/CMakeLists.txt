@@ -19,6 +19,11 @@ add_executable(armor27_test detector_test.cpp)
 target_link_libraries(armor27_test PRIVATE armor27 opencv_imgcodecs)
 add_test(NAME detector COMMAND armor27_test "${PROJECT_SOURCE_DIR}/examples/red-1.png")
 
+find_package(OpenCV 4 REQUIRED COMPONENTS calib3d)
+add_executable(armor27_corners corners_test.cpp)
+target_link_libraries(armor27_corners PRIVATE armor27 opencv_calib3d)
+add_test(NAME corners_and_pnp COMMAND armor27_corners)
+
 add_executable(armor27_stress stress.cpp)
 target_link_libraries(armor27_stress PRIVATE armor27 opencv_imgcodecs)
 

@@ -4,61 +4,340 @@
   "compiler": "GCC 13.3.0, Release (-O3 -DNDEBUG)",
   "command": "./build/tests/armor27_stress outputs/pages --benchmark-720p",
   "input": "MuPDF 1.23.10, pages 95-100 at 72 dpi. Seed 2027, one 144x144 sample centered on a 1280x720 BGR frame with a uniform gray background (24,24,24).",
-  "timing": "Detector::detect only, both colors. 8 warm-up calls on the first positive. Use the median FPS for each condition over three runs. Accuracy uses one set of 2016 unique positives, repeated across runs.",
+  "timing": "Detector::detect including rim fitting, both colors. The accuracy criterion uses the detection box and class only. 8 warm-up calls on the first positive. Use the median FPS for each condition over three runs. Accuracy uses one set of 2016 unique positives, repeated across runs.",
   "runs": [
     {
-      "resolution": [1280, 720], "warmup_frames": 8, "opencv": "4.6.0", "opencv_threads": 16,
-      "one": {"correct": 333, "unknown": 3, "miss": 0, "wrong": 0},
-      "three": {"correct": 334, "unknown": 0, "miss": 2, "wrong": 0},
-      "four": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "sentry": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "base": {"correct": 331, "unknown": 0, "miss": 5, "wrong": 0},
-      "outpost": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "dim": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.321217, "fps": 896.591},
-      "glare": {"correct": 283, "unknown": 3, "miss": 2, "wrong": 0, "seconds": 0.356243, "fps": 808.437},
-      "oblique": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.336904, "fps": 854.842},
-      "motion": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.344505, "fps": 835.982},
-      "small": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.342091, "fps": 841.88},
-      "broken_rim": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.353038, "fps": 815.776},
-      "mixed": {"correct": 283, "unknown": 0, "miss": 5, "wrong": 0, "seconds": 0.335812, "fps": 857.622},
-      "positive": {"correct": 2006, "unknown": 3, "miss": 7, "wrong": 0},
-      "negative": {"rejected": 576, "false_accept": 0}
+      "resolution": [
+        1280,
+        720
+      ],
+      "warmup_frames": 8,
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "one": {
+        "correct": 333,
+        "unknown": 3,
+        "miss": 0,
+        "wrong": 0
+      },
+      "three": {
+        "correct": 334,
+        "unknown": 0,
+        "miss": 2,
+        "wrong": 0
+      },
+      "four": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "sentry": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "base": {
+        "correct": 331,
+        "unknown": 0,
+        "miss": 5,
+        "wrong": 0
+      },
+      "outpost": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "dim": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.377465,
+        "fps": 762.985
+      },
+      "glare": {
+        "correct": 283,
+        "unknown": 3,
+        "miss": 2,
+        "wrong": 0,
+        "seconds": 0.39873,
+        "fps": 722.293
+      },
+      "oblique": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.39232,
+        "fps": 734.095
+      },
+      "motion": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.402932,
+        "fps": 714.762
+      },
+      "small": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.399314,
+        "fps": 721.236
+      },
+      "broken_rim": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.394415,
+        "fps": 730.195
+      },
+      "mixed": {
+        "correct": 283,
+        "unknown": 0,
+        "miss": 5,
+        "wrong": 0,
+        "seconds": 0.389679,
+        "fps": 739.071
+      },
+      "positive": {
+        "correct": 2006,
+        "unknown": 3,
+        "miss": 7,
+        "wrong": 0
+      },
+      "negative": {
+        "rejected": 576,
+        "false_accept": 0
+      }
     },
     {
-      "resolution": [1280, 720], "warmup_frames": 8, "opencv": "4.6.0", "opencv_threads": 16,
-      "one": {"correct": 333, "unknown": 3, "miss": 0, "wrong": 0},
-      "three": {"correct": 334, "unknown": 0, "miss": 2, "wrong": 0},
-      "four": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "sentry": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "base": {"correct": 331, "unknown": 0, "miss": 5, "wrong": 0},
-      "outpost": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "dim": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.37893, "fps": 760.036},
-      "glare": {"correct": 283, "unknown": 3, "miss": 2, "wrong": 0, "seconds": 0.420152, "fps": 685.466},
-      "oblique": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.396701, "fps": 725.987},
-      "motion": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.377129, "fps": 763.665},
-      "small": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.403224, "fps": 714.242},
-      "broken_rim": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.463588, "fps": 621.241},
-      "mixed": {"correct": 283, "unknown": 0, "miss": 5, "wrong": 0, "seconds": 0.385721, "fps": 746.653},
-      "positive": {"correct": 2006, "unknown": 3, "miss": 7, "wrong": 0},
-      "negative": {"rejected": 576, "false_accept": 0}
+      "resolution": [
+        1280,
+        720
+      ],
+      "warmup_frames": 8,
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "one": {
+        "correct": 333,
+        "unknown": 3,
+        "miss": 0,
+        "wrong": 0
+      },
+      "three": {
+        "correct": 334,
+        "unknown": 0,
+        "miss": 2,
+        "wrong": 0
+      },
+      "four": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "sentry": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "base": {
+        "correct": 331,
+        "unknown": 0,
+        "miss": 5,
+        "wrong": 0
+      },
+      "outpost": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "dim": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.385193,
+        "fps": 747.676
+      },
+      "glare": {
+        "correct": 283,
+        "unknown": 3,
+        "miss": 2,
+        "wrong": 0,
+        "seconds": 0.391532,
+        "fps": 735.572
+      },
+      "oblique": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.393446,
+        "fps": 731.993
+      },
+      "motion": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.399528,
+        "fps": 720.85
+      },
+      "small": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.42349,
+        "fps": 680.063
+      },
+      "broken_rim": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.388314,
+        "fps": 741.667
+      },
+      "mixed": {
+        "correct": 283,
+        "unknown": 0,
+        "miss": 5,
+        "wrong": 0,
+        "seconds": 0.389351,
+        "fps": 739.693
+      },
+      "positive": {
+        "correct": 2006,
+        "unknown": 3,
+        "miss": 7,
+        "wrong": 0
+      },
+      "negative": {
+        "rejected": 576,
+        "false_accept": 0
+      }
     },
     {
-      "resolution": [1280, 720], "warmup_frames": 8, "opencv": "4.6.0", "opencv_threads": 16,
-      "one": {"correct": 333, "unknown": 3, "miss": 0, "wrong": 0},
-      "three": {"correct": 334, "unknown": 0, "miss": 2, "wrong": 0},
-      "four": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "sentry": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "base": {"correct": 331, "unknown": 0, "miss": 5, "wrong": 0},
-      "outpost": {"correct": 336, "unknown": 0, "miss": 0, "wrong": 0},
-      "dim": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.349783, "fps": 823.367},
-      "glare": {"correct": 283, "unknown": 3, "miss": 2, "wrong": 0, "seconds": 0.375501, "fps": 766.976},
-      "oblique": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.379386, "fps": 759.121},
-      "motion": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.39424, "fps": 730.519},
-      "small": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.38961, "fps": 739.2},
-      "broken_rim": {"correct": 288, "unknown": 0, "miss": 0, "wrong": 0, "seconds": 0.380088, "fps": 757.719},
-      "mixed": {"correct": 283, "unknown": 0, "miss": 5, "wrong": 0, "seconds": 0.376185, "fps": 765.58},
-      "positive": {"correct": 2006, "unknown": 3, "miss": 7, "wrong": 0},
-      "negative": {"rejected": 576, "false_accept": 0}
+      "resolution": [
+        1280,
+        720
+      ],
+      "warmup_frames": 8,
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "one": {
+        "correct": 333,
+        "unknown": 3,
+        "miss": 0,
+        "wrong": 0
+      },
+      "three": {
+        "correct": 334,
+        "unknown": 0,
+        "miss": 2,
+        "wrong": 0
+      },
+      "four": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "sentry": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "base": {
+        "correct": 331,
+        "unknown": 0,
+        "miss": 5,
+        "wrong": 0
+      },
+      "outpost": {
+        "correct": 336,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0
+      },
+      "dim": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.379234,
+        "fps": 759.426
+      },
+      "glare": {
+        "correct": 283,
+        "unknown": 3,
+        "miss": 2,
+        "wrong": 0,
+        "seconds": 0.411225,
+        "fps": 700.347
+      },
+      "oblique": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.409657,
+        "fps": 703.028
+      },
+      "motion": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.411206,
+        "fps": 700.38
+      },
+      "small": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.403328,
+        "fps": 714.059
+      },
+      "broken_rim": {
+        "correct": 288,
+        "unknown": 0,
+        "miss": 0,
+        "wrong": 0,
+        "seconds": 0.396364,
+        "fps": 726.604
+      },
+      "mixed": {
+        "correct": 283,
+        "unknown": 0,
+        "miss": 5,
+        "wrong": 0,
+        "seconds": 0.390725,
+        "fps": 737.091
+      },
+      "positive": {
+        "correct": 2006,
+        "unknown": 3,
+        "miss": 7,
+        "wrong": 0
+      },
+      "negative": {
+        "rejected": 576,
+        "false_accept": 0
+      }
     }
   ]
 }

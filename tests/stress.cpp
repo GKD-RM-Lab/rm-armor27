@@ -191,6 +191,8 @@ int main(int argc, char** argv) {
                 const auto label = labels[id % 6];
                 if (real.size() != 2 || real[j].color != color || real[j].label != label)
                     throw std::runtime_error("Unexpected manual labels: " + file.string());
+                if (real[j].points.size() != 4)
+                    throw std::runtime_error("Missing LED rim points: " + file.string());
                 const auto r = bounds[id];
                 const auto crop = classifier.classify(sheet(r));
                 if (!crop || crop->color != color || crop->label != label)
