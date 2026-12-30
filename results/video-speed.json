@@ -4,36 +4,65 @@
   "cpu": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
   "compiler": "MSVC 19.43, Release",
   "opencv": "4.10.0",
-  "command": "armor27_cli.exe examples/red-3.mp4",
-  "timing": "Wall time from launching the process to exit. Includes decoding, detection, classification, drawing, MP4 encoding and JSONL output. One untimed run first.",
+  "timing": "Wall time from process launch to exit, including decoding, detection, classification, drawing, MP4 encoding and JSONL output. Each mode warmed up once, then alternated for three runs. Output verified against results/red-3.jsonl outside the timer.",
   "video": "examples/red-3.mp4",
   "input_fps": 30,
   "resolution": [
     1280,
     720
   ],
-  "color": "both",
   "runs": [
     {
       "run": 1,
-      "seconds": 8.021449,
-      "throughput_fps": 111.95,
+      "color": "both",
+      "seconds": 6.936916,
+      "throughput_fps": 129.452,
+      "frames": 898,
+      "video_bytes": 13485900
+    },
+    {
+      "run": 1,
+      "color": "red",
+      "seconds": 5.82871,
+      "throughput_fps": 154.065,
       "frames": 898,
       "video_bytes": 13485900
     },
     {
       "run": 2,
-      "seconds": 7.461748,
-      "throughput_fps": 120.347,
+      "color": "both",
+      "seconds": 6.938376,
+      "throughput_fps": 129.425,
+      "frames": 898,
+      "video_bytes": 13485900
+    },
+    {
+      "run": 2,
+      "color": "red",
+      "seconds": 5.878093,
+      "throughput_fps": 152.771,
       "frames": 898,
       "video_bytes": 13485900
     },
     {
       "run": 3,
-      "seconds": 7.418784,
-      "throughput_fps": 121.044,
+      "color": "both",
+      "seconds": 6.905163,
+      "throughput_fps": 130.048,
+      "frames": 898,
+      "video_bytes": 13485900
+    },
+    {
+      "run": 3,
+      "color": "red",
+      "seconds": 5.936063,
+      "throughput_fps": 151.279,
       "frames": 898,
       "video_bytes": 13485900
     }
+  ],
+  "commands": [
+    "armor27_cli.exe examples/red-3.mp4",
+    "armor27_cli.exe examples/red-3.mp4 --color red"
   ]
 }

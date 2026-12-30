@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -140,15 +141,37 @@ Outcome evaluate(const std::vector<Plate>& plates, const Quad& target, Color col
     return iou >= 0.5 ? Correct : Wrong;
 }
 
-void report(const char* group, const Counts& c) {
+// Keep the plate at its original pixel size. Translate the ground truth with it.
+void centerOnFrame(Sample& sample, cv::Mat& frame) {
+    const cv::Point offset((frame.cols - sample.bgr.cols) / 2, (frame.rows - sample.bgr.rows) / 2);
+    sample.bgr.copyTo(frame(cv::Rect(offset, sample.bgr.size())));
+    for (auto& p : sample.target) p += cv::Point2f(offset);
+    sample.bgr = frame;
+}
+
+void report(const char* group, const Counts& c, double seconds = 0) {
     std::cout << "  \"" << group << "\": {\"correct\": " << c[Correct] << ", \"unknown\": " << c[Unknown]
-              << ", \"miss\": " << c[Miss] << ", \"wrong\": " << c[Wrong] << "},\n";
+              << ", \"miss\": " << c[Miss] << ", \"wrong\": " << c[Wrong];
+    if (seconds > 0) {
+        const int count = c[Correct] + c[Unknown] + c[Miss] + c[Wrong];
+        std::cout << ", \"seconds\": " << seconds << ", \"fps\": " << count / seconds;
+    }
+    std::cout << "},\n";
 }
 }  // namespace
 
 int main(int argc, char** argv) {
     try {
-        if (argc != 2) throw std::runtime_error("Usage: armor27_stress directory-with-95-to-100.png");
+        const bool benchmark = argc == 3 && std::string(argv[2]) == "--benchmark-720p";
+        if (argc != 2 && !benchmark)
+            throw std::runtime_error("Usage: armor27_stress directory-with-95-to-100.png [--benchmark-720p]");
+        using Clock = std::chrono::steady_clock;
+        cv::Mat frame;
+        if (benchmark) frame = cv::Mat(720, 1280, CV_8UC3, cv::Scalar::all(24));
+        std::array<double, conditions.size()> times{};
+        std::array<Counts, labels.size()> byLabel{};
+        constexpr int warmup = 8;
+        bool warmed = false;
         Detector detector;
         const Classifier classifier;
         cv::RNG rng(2027);
@@ -179,13 +202,26 @@ int main(int argc, char** argv) {
                 for (size_t i = 0; i < conditions.size(); ++i) {
                     for (int k = 0; k < repeats; ++k) {
                         auto sample = distort(panel, conditions[i], rng);
-                        auto result = evaluate(detector.detect(sample.bgr), sample.target, color, label);
+                        if (benchmark) {
+                            centerOnFrame(sample, frame);
+                            if (!warmed) {
+                                for (int w = 0; w < warmup; ++w) detector.detect(sample.bgr);
+                                warmed = true;
+                            }
+                        }
+                        const auto start = Clock::now();
+                        const auto plates = detector.detect(sample.bgr);
+                        const auto end = Clock::now();
+                        if (benchmark) times[i] += std::chrono::duration<double>(end - start).count();
+                        const auto result = evaluate(plates, sample.target, color, label);
+                        ++byLabel[id % labels.size()][result];
                         ++results[i][result];
                         ++total[result];
                     }
                 }
                 for (int k = 0; k < 2 * repeats; ++k) {
                     auto sample = distort(distractor(panel, color, (id + k) % 8), "negative", rng);
+                    if (benchmark) centerOnFrame(sample, frame);
                     auto plates = detector.detect(sample.bgr);
                     const bool typed = std::any_of(plates.begin(), plates.end(), [](const Plate& p) {
                         return p.label != Label::Unknown;
@@ -196,7 +232,12 @@ int main(int argc, char** argv) {
             }
         }
         std::cout << "{\n";
-        for (size_t i = 0; i < conditions.size(); ++i) report(conditions[i], results[i]);
+        if (benchmark) {
+            std::cout << "  \"resolution\": [1280, 720], \"warmup_frames\": " << warmup
+                      << ", \"opencv\": \"" << CV_VERSION << "\", \"opencv_threads\": " << cv::getNumThreads() << ",\n";
+            for (size_t i = 0; i < labels.size(); ++i) report(toString(labels[i]), byLabel[i]);
+        }
+        for (size_t i = 0; i < conditions.size(); ++i) report(conditions[i], results[i], times[i]);
         report("positive", total);
         std::cout << "  \"negative\": {\"rejected\": " << rejected << ", \"false_accept\": " << accepted << "}\n}\n";
     } catch (const std::exception& e) {
