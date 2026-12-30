@@ -1,0 +1,33 @@
+# Keep test data away from the user's videos and outputs, even on repeated runs.
+string(RANDOM LENGTH 12 token)
+set(dir "${CMAKE_CURRENT_BINARY_DIR}/video tests/${token}")
+set(input "${dir}/red 3.mp4")
+set(folder "${dir}/outputs/red 3")
+configure_file("${SAMPLE}" "${input}" COPYONLY)
+
+function(run_checked)
+  execute_process(COMMAND ${ARGV} RESULT_VARIABLE status)
+  if(NOT status STREQUAL "0")
+    message(FATAL_ERROR "Command failed (${status}): ${ARGV}")
+  endif()
+endfunction()
+
+execute_process(COMMAND "${CLI}" "${input}" -o - OUTPUT_FILE "${dir}/stdout.jsonl"
+                RESULT_VARIABLE status)
+if(NOT status STREQUAL "0" OR EXISTS "${dir}/outputs")
+  message(FATAL_ERROR "Streaming JSONL should not create output files")
+endif()
+run_checked("${CHECK}" "${REFERENCE}" "${dir}/stdout.jsonl")
+file(REMOVE "${dir}/stdout.jsonl")
+run_checked("${CLI}" "${input}")
+run_checked("${CHECK}" "${REFERENCE}" "${folder}/detections.jsonl" "${folder}/annotated.mp4")
+file(SHA256 "${folder}/detections.jsonl" original)
+run_checked("${CLI}" "${input}" --color red)
+run_checked("${CHECK}" "${REFERENCE}" "${folder}-2/detections.jsonl" "${folder}-2/annotated.mp4")
+file(SHA256 "${folder}/detections.jsonl" after)
+if(NOT original STREQUAL after)
+  message(FATAL_ERROR "A repeat run modified a previous result")
+endif()
+run_checked("${CMAKE_COMMAND}" -E compare_files "${input}" "${SAMPLE}")
+file(REMOVE "${input}" "${folder}/annotated.mp4" "${folder}/detections.jsonl"
+            "${folder}-2/annotated.mp4" "${folder}-2/detections.jsonl")

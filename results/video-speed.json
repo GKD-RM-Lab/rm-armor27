@@ -1,0 +1,39 @@
+{
+  "version": "0.5.0",
+  "os": "Windows x64",
+  "cpu": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
+  "compiler": "MSVC 19.43, Release",
+  "opencv": "4.10.0",
+  "command": "armor27_cli.exe examples/red-3.mp4",
+  "timing": "Wall time from launching the process to exit. Includes decoding, detection, classification, drawing, MP4 encoding and JSONL output. One untimed run first.",
+  "video": "examples/red-3.mp4",
+  "input_fps": 30,
+  "resolution": [
+    1280,
+    720
+  ],
+  "color": "both",
+  "runs": [
+    {
+      "run": 1,
+      "seconds": 8.021449,
+      "throughput_fps": 111.95,
+      "frames": 898,
+      "video_bytes": 13485900
+    },
+    {
+      "run": 2,
+      "seconds": 7.461748,
+      "throughput_fps": 120.347,
+      "frames": 898,
+      "video_bytes": 13485900
+    },
+    {
+      "run": 3,
+      "seconds": 7.418784,
+      "throughput_fps": 121.044,
+      "frames": 898,
+      "video_bytes": 13485900
+    }
+  ]
+}

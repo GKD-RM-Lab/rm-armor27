@@ -1,0 +1,14 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(OpenCV 4 COMPONENTS core imgproc)
+include("${CMAKE_CURRENT_LIST_DIR}/armor27Targets.cmake")
+foreach(_armor27_component IN LISTS armor27_FIND_COMPONENTS)
+  if(TARGET armor27::${_armor27_component})
+    set(armor27_${_armor27_component}_FOUND TRUE)
+  else()
+    set(armor27_${_armor27_component}_FOUND FALSE)
+  endif()
+endforeach()
+unset(_armor27_component)
+check_required_components(armor27)

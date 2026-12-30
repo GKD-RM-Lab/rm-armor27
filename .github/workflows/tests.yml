@@ -1,0 +1,35 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install OpenCV development libraries
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::Retries=2 install -y --no-install-recommends libopencv-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel 2
+      - run: ctest --test-dir build --output-on-failure
+      - name: Build an independent consumer of the classifier-only installation
+        run: |
+          cmake -S . -B lean -DCMAKE_BUILD_TYPE=Release -DARMOR27_CLASSIFIER_ONLY=ON
+          cmake --build lean --parallel 2
+          cmake --install lean --prefix "$RUNNER_TEMP/armor27"
+          cmake -S examples/classify -B consumer -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/armor27"
+          cmake --build consumer --parallel 2
+          ./consumer/classify_panel examples/red-1-crop.png | grep -F 'red one number=1'
+          ./consumer/classify_panel examples/red-1.png 258 309 315 311 314 362 257 360 | grep -F 'red one number=1'

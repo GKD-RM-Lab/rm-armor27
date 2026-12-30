@@ -1,0 +1,81 @@
+#include "armor27/detector.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
+using namespace armor27;
+
+namespace {
+void require(bool value, const char* message) {
+    if (!value) throw std::runtime_error(message);
+}
+
+void checkPhoto(Detector& detector, const cv::Mat& photo) {
+    auto image = photo.clone();
+    const auto rows = detector.detect(image);
+    require(cv::norm(photo, image, cv::NORM_INF) == 0, "Input changed");
+    require(rows.size() == 1 && rows[0].color == Color::Red && rows[0].number() == 1 &&
+            rows[0].label == Label::One && rows[0].score > 0.9f, "Red 1 recognition");
+    require(detector.detect(image, Color::Blue).empty(), "Color filtering");
+    drawPlates(image, rows);
+    require(cv::norm(photo, image, cv::NORM_INF) > 0, "Empty visualization");
+
+    // A view whose stride exceeds its width and whose panel meets the boundary.
+    const auto crop = photo(cv::Rect(257, 309, 58, 53));
+    const auto view = detector.detect(crop);
+    const auto copy = detector.detect(crop.clone());
+    require(view.size() == 1 && copy.size() == 1 && view[0].number() == 1 &&
+            view[0].box == copy[0].box && std::abs(view[0].score - copy[0].score) < 1e-5,
+            "Submatrix coordinates or border handling");
+}
+
+void checkColors(Detector& detector, const cv::Mat& photo) {
+    const auto patch = photo(cv::Rect(246, 299, 83, 73));
+    cv::Mat image = cv::Mat::zeros(157, 240, CV_8UC3);
+    patch.copyTo(image(cv::Rect(5, 25, 83, 73)));
+    cv::cvtColor(patch, image(cv::Rect(105, 60, 83, 73)), cv::COLOR_BGR2RGB);
+    const auto both = detector.detect(image);
+    require(both.size() == 2, "Expected two teams");
+    for (int i = 0; i < 2; ++i) {
+        const Color color = i ? Color::Blue : Color::Red;
+        const auto one = detector.detect(image, color);
+        require(one.size() == 1 && one[0].color == color && one[0].number() == 1 &&
+                both[i].color == color && both[i].box == one[0].box, "Single-color detection");
+        cv::Point2f center{};
+        for (const auto& p : one[0].box) center += p * 0.25f;
+        require(cv::norm(center - cv::Point2f(i ? 145 : 45, i ? 96 : 61)) < 3,
+                "Mask crop offset");
+    }
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        require(argc == 2, "Pass the red 1 sample path");
+        Detector detector;
+        const auto photo = cv::imread(argv[1]);
+        require(!photo.empty(), "Photo failed to load");
+        checkPhoto(detector, photo);
+        checkColors(detector, photo);
+        for (const auto& bad : {cv::Mat(), cv::Mat(3, 4, CV_8U), cv::Mat(3, 4, CV_32FC3)}) {
+            try {
+                detector.detect(bad);
+                throw std::runtime_error("Accepted an invalid frame");
+            } catch (const std::invalid_argument&) {}
+        }
+        for (const auto& ink : {cv::Scalar(), cv::Scalar(0, 0, 53), cv::Scalar(255, 0, 0)})
+            require(detector.detect(cv::Mat(125, 217, CV_8UC3, ink)).empty(), "Solid input");
+        require(Plate{Color::Blue, Label::Sentry, 1, {}}.number() == 7, "Sentry number");
+        for (const auto label : {Label::Base, Label::Outpost, Label::Unknown})
+            require(!Plate{Color::Red, label, 1, {}}.number(), "Unexpected robot number");
+        checkPhoto(detector, photo);  // Reallocate scratch space after changing resolution.
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

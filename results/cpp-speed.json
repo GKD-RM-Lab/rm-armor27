@@ -1,0 +1,424 @@
+{
+  "cpu": "AMD Ryzen 7 8845H",
+  "system": "Ubuntu 24.04 on WSL2 (x86_64)",
+  "compiler": "GCC 13.3.0, Release (-O3 -DNDEBUG)",
+  "video": "examples/red-3.mp4",
+  "aggregation": "Median of each metric across three complete runs per mode",
+  "runs": [
+    {
+      "source": "video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1280,
+        720
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1428,
+      "mean_detector_ms": 3.61669,
+      "median_detector_ms": 3.17821,
+      "p95_detector_ms": 6.75451,
+      "detector_fps": 276.496,
+      "seconds": 3.93315,
+      "with_decode_and_drawing_fps": 228.316,
+      "run": 1
+    },
+    {
+      "source": "video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1280,
+        720
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1428,
+      "mean_detector_ms": 1.96495,
+      "median_detector_ms": 1.85072,
+      "p95_detector_ms": 2.7374,
+      "detector_fps": 508.919,
+      "seconds": 2.3426,
+      "with_decode_and_drawing_fps": 383.334,
+      "run": 1
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1080
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1737,
+      "mean_detector_ms": 4.36267,
+      "median_detector_ms": 4.24968,
+      "p95_detector_ms": 5.46725,
+      "detector_fps": 229.217,
+      "mean_conversion_ms": 0.369748,
+      "mean_combined_ms": 4.73242,
+      "p95_combined_ms": 5.92303,
+      "combined_fps": 211.308,
+      "run": 1
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1080
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1419,
+      "mean_detector_ms": 2.17621,
+      "median_detector_ms": 2.10523,
+      "p95_detector_ms": 2.8655,
+      "detector_fps": 459.514,
+      "mean_conversion_ms": 0.379849,
+      "mean_combined_ms": 2.55606,
+      "p95_combined_ms": 3.33773,
+      "combined_fps": 391.227,
+      "run": 1
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1200
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1788,
+      "mean_detector_ms": 5.14091,
+      "median_detector_ms": 5.0313,
+      "p95_detector_ms": 6.35331,
+      "detector_fps": 194.518,
+      "mean_conversion_ms": 0.412888,
+      "mean_combined_ms": 5.5538,
+      "p95_combined_ms": 6.80242,
+      "combined_fps": 180.057,
+      "run": 1
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1200
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1424,
+      "mean_detector_ms": 2.51809,
+      "median_detector_ms": 2.4104,
+      "p95_detector_ms": 3.31165,
+      "detector_fps": 397.126,
+      "mean_conversion_ms": 0.421308,
+      "mean_combined_ms": 2.9394,
+      "p95_combined_ms": 3.79877,
+      "combined_fps": 340.206,
+      "run": 1
+    },
+    {
+      "source": "video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1280,
+        720
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1428,
+      "mean_detector_ms": 3.05837,
+      "median_detector_ms": 2.95609,
+      "p95_detector_ms": 3.88125,
+      "detector_fps": 326.971,
+      "seconds": 3.33424,
+      "with_decode_and_drawing_fps": 269.327,
+      "run": 2
+    },
+    {
+      "source": "video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1280,
+        720
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1428,
+      "mean_detector_ms": 1.94509,
+      "median_detector_ms": 1.89965,
+      "p95_detector_ms": 2.58273,
+      "detector_fps": 514.114,
+      "seconds": 2.32314,
+      "with_decode_and_drawing_fps": 386.546,
+      "run": 2
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1080
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1737,
+      "mean_detector_ms": 4.59182,
+      "median_detector_ms": 4.52231,
+      "p95_detector_ms": 5.70818,
+      "detector_fps": 217.779,
+      "mean_conversion_ms": 0.370784,
+      "mean_combined_ms": 4.9626,
+      "p95_combined_ms": 6.12898,
+      "combined_fps": 201.507,
+      "run": 2
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1080
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1419,
+      "mean_detector_ms": 2.16898,
+      "median_detector_ms": 2.08023,
+      "p95_detector_ms": 2.83377,
+      "detector_fps": 461.046,
+      "mean_conversion_ms": 0.377799,
+      "mean_combined_ms": 2.54678,
+      "p95_combined_ms": 3.27653,
+      "combined_fps": 392.653,
+      "run": 2
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1200
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1788,
+      "mean_detector_ms": 5.24328,
+      "median_detector_ms": 5.15667,
+      "p95_detector_ms": 6.5389,
+      "detector_fps": 190.72,
+      "mean_conversion_ms": 0.399032,
+      "mean_combined_ms": 5.64231,
+      "p95_combined_ms": 7.00699,
+      "combined_fps": 177.232,
+      "run": 2
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1200
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1424,
+      "mean_detector_ms": 2.50853,
+      "median_detector_ms": 2.41036,
+      "p95_detector_ms": 3.25354,
+      "detector_fps": 398.64,
+      "mean_conversion_ms": 0.405489,
+      "mean_combined_ms": 2.91402,
+      "p95_combined_ms": 3.7127,
+      "combined_fps": 343.169,
+      "run": 2
+    },
+    {
+      "source": "video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1280,
+        720
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1428,
+      "mean_detector_ms": 3.18966,
+      "median_detector_ms": 3.06001,
+      "p95_detector_ms": 4.23316,
+      "detector_fps": 313.513,
+      "seconds": 3.47606,
+      "with_decode_and_drawing_fps": 258.339,
+      "run": 3
+    },
+    {
+      "source": "video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1280,
+        720
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1428,
+      "mean_detector_ms": 2.5431,
+      "median_detector_ms": 2.20879,
+      "p95_detector_ms": 4.08758,
+      "detector_fps": 393.221,
+      "seconds": 2.96246,
+      "with_decode_and_drawing_fps": 303.126,
+      "run": 3
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1080
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1737,
+      "mean_detector_ms": 5.0239,
+      "median_detector_ms": 4.86664,
+      "p95_detector_ms": 6.52468,
+      "detector_fps": 199.048,
+      "mean_conversion_ms": 0.414855,
+      "mean_combined_ms": 5.43876,
+      "p95_combined_ms": 7.00124,
+      "combined_fps": 183.866,
+      "run": 3
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1080
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1419,
+      "mean_detector_ms": 2.21824,
+      "median_detector_ms": 2.15972,
+      "p95_detector_ms": 2.87241,
+      "detector_fps": 450.807,
+      "mean_conversion_ms": 0.380526,
+      "mean_combined_ms": 2.59877,
+      "p95_combined_ms": 3.32364,
+      "combined_fps": 384.797,
+      "run": 3
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1200
+      ],
+      "color": "both",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1788,
+      "mean_detector_ms": 5.88467,
+      "median_detector_ms": 5.64508,
+      "p95_detector_ms": 7.94848,
+      "detector_fps": 169.933,
+      "mean_conversion_ms": 0.436092,
+      "mean_combined_ms": 6.32076,
+      "p95_combined_ms": 8.44856,
+      "combined_fps": 158.209,
+      "run": 3
+    },
+    {
+      "source": "simulated RGGB8 from video",
+      "opencv": "4.6.0",
+      "opencv_threads": 16,
+      "resolution": [
+        1440,
+        1200
+      ],
+      "color": "red",
+      "warmup_frames": 8,
+      "n": 898,
+      "total_boxes": 1424,
+      "mean_detector_ms": 2.69425,
+      "median_detector_ms": 2.59868,
+      "p95_detector_ms": 3.50559,
+      "detector_fps": 371.161,
+      "mean_conversion_ms": 0.422199,
+      "mean_combined_ms": 3.11644,
+      "p95_combined_ms": 4.016,
+      "combined_fps": 320.878,
+      "run": 3
+    }
+  ],
+  "version": "0.4.0",
+  "classifier": {
+    "input": "Single panel, original floating-point corners from Detector, automatic team color",
+    "timing": "Only Classifier::classify, immediately after full-frame detection, no warmup",
+    "runs": [
+      {
+        "run": 1,
+        "frames": 898,
+        "panels": 1428,
+        "unknown": 99,
+        "mean_ms": 0.286621,
+        "p95_ms": 0.380433
+      },
+      {
+        "run": 2,
+        "frames": 898,
+        "panels": 1428,
+        "unknown": 99,
+        "mean_ms": 0.268763,
+        "p95_ms": 0.35521
+      },
+      {
+        "run": 3,
+        "frames": 898,
+        "panels": 1428,
+        "unknown": 99,
+        "mean_ms": 0.284569,
+        "p95_ms": 0.38189
+      }
+    ]
+  }
+}
