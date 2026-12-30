@@ -211,21 +211,33 @@ void drawPlates(cv::Mat& bgr, const std::vector<Plate>& plates) {
             ink = cv::Scalar(30, 94, 150);
         }
         std::vector<cv::Point> pts(plate.box.begin(), plate.box.end());
-        cv::polylines(bgr, pts, true, {243, 248, 250}, 1, cv::LINE_AA);
+        const auto r = cv::boundingRect(pts);
         if (plate.points.size() == 4) {
-            const auto& corners = plate.points;
-            for (size_t i = 0; i < corners.size(); ++i) {
-                const auto dot = i == 0 ? cv::Scalar(0, 222, 255) : cv::Scalar(246, 230, 55);
-                cv::circle(bgr, corners[i], 4, {20, 16, 16}, cv::FILLED, cv::LINE_AA);
-                cv::circle(bgr, corners[i], 2, dot, cv::FILLED, cv::LINE_AA);
+            pts.assign(plate.points.begin(), plate.points.end());
+            const cv::Scalar cyan(246, 230, 55);
+            // Blend just the two diagonals within this plate to keep the glyph visible.
+            const auto roi = cv::boundingRect(pts) & cv::Rect({}, bgr.size());
+            if (!roi.empty()) {
+                auto panel = bgr(roi);
+                auto lines = panel.clone();
+                for (int i = 0; i < 2; ++i)
+                    cv::line(lines, pts[i] - roi.tl(), pts[i + 2] - roi.tl(), cyan, 1, cv::LINE_AA);
+                cv::addWeighted(lines, 0.45, panel, 0.55, 0, panel);
             }
+            cv::polylines(bgr, pts, true, cyan, 1, cv::LINE_AA);
+            for (size_t i = 0; i < pts.size(); ++i) {
+                const auto dot = i == 0 ? cv::Scalar(0, 222, 255) : cyan;
+                cv::circle(bgr, pts[i], 4, {20, 16, 16}, cv::FILLED, cv::LINE_AA);
+                cv::circle(bgr, pts[i], 2, dot, cv::FILLED, cv::LINE_AA);
+            }
+        } else {
+            cv::polylines(bgr, pts, true, {243, 248, 250}, 1, cv::LINE_AA);
         }
         const auto font = cv::FONT_HERSHEY_SIMPLEX;
         const double scale = text.size() == 1 ? 0.70 : 0.46;
         const int weight = text.size() == 1 ? 2 : 1;
         const auto size = cv::getTextSize(text, font, scale, weight, nullptr);
         const int width = 46 + size.width;
-        const auto r = cv::boundingRect(pts);
         const int x = std::max(0, std::min(r.x + (r.width - width) / 2, bgr.cols - width));
         const int y = r.y >= 32 ? r.y - 32 : std::max(0, std::min(r.br().y + 3, bgr.rows - 28));
         cv::rectangle(bgr, {x, y, width, 28}, ink, cv::FILLED);

@@ -54,6 +54,28 @@ void checkPhoto(Detector& detector, const cv::Mat& photo) {
             "Submatrix coordinates or border handling");
 }
 
+void checkCornerLinks() {
+    Plate plate{Color::Red, Label::Three, 1, {{{12, 40}, {152, 40}, {152, 132}, {12, 132}}}};
+    plate.points = {{32, 56}, {124, 48}, {136, 108}, {28, 120}};
+    cv::Mat image = cv::Mat::zeros(144, 168, CV_8UC3);
+    drawPlates(image, {plate});
+    // Probe away from the dots and diagonal crossing so each of the six lines is independent.
+    for (int i = 0; i < 4; ++i) {
+        for (int j = i + 1; j < 4; ++j) {
+            const cv::Point sample = (plate.points[i] * 3 + plate.points[j]) * 0.25f;
+            const auto pixel = image.at<cv::Vec3b>(sample);
+            require(pixel[1] > 40 && pixel[0] > pixel[2], "Missing link between fitted corners");
+            if (j == i + 2) require(pixel[1] < 140, "Opaque diagonal obscures the glyph");
+        }
+    }
+    require(image.at<cv::Vec3b>(40, 80)[1] == 0, "Duplicate candidate box over fitted rim");
+    plate.points.clear();
+    image.setTo(0);
+    drawPlates(image, {plate});
+    require(image.at<cv::Vec3b>(40, 80)[1] > 150 && cv::norm(image(cv::Rect(20, 48, 120, 76)),
+            cv::NORM_INF) == 0, "Missing fit should show only the candidate box and label");
+}
+
 void checkShadows(Detector& detector, const cv::Mat& photo) {
     // A bright panel must not hide a second panel of the same color.
     for (auto color : {Color::Red, Color::Blue}) {
@@ -106,6 +128,7 @@ int main(int argc, char** argv) {
         const auto photo = cv::imread(argv[1]);
         require(!photo.empty(), "Photo failed to load");
         checkPhoto(detector, photo);
+        checkCornerLinks();
         checkColors(detector, photo);
         checkShadows(detector, photo);
         for (const auto& bad : {cv::Mat(), cv::Mat(3, 4, CV_8U), cv::Mat(3, 4, CV_32FC3)}) {

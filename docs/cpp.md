@@ -84,7 +84,9 @@ void process(armor27::Detector& detector, const cv::Mat& frame) {
 }
 ```
 
-每个处理线程在循环外创建一个 `armor27::Detector` 并复用。`detect` 不修改输入，每帧独立判断。只搜蓝色时传 `armor27::Color::Blue`，省略颜色时同时搜索两方。需要可视化时调用 `armor27::drawPlates(frame, plates)`，它会在可写的图像上绘制标注。
+每个处理线程在循环外创建一个 `armor27::Detector` 并复用。`detect` 不修改输入，每帧独立判断。只搜蓝色时传 `armor27::Color::Blue`，省略颜色时同时搜索两方。
+
+`armor27::drawPlates(frame, plates)` 直接在可写的图像上绘制标注。每块板的四个 `points` 用青色实线依次连成闭环，半透明线连接 `0–2` 和 `1–3`。未得到完整四点时只画白色 `box` 和类别标签。绘图不会修改传给 PnP 的像点。
 
 每个 `Plate` 包含 `color`、`label`、`score`、`box` 和 `points`。`plate.number()` 返回 `std::optional<int>`。`box` 保留浮点坐标，导出 JSONL 时才取整。详见[接口定义](../include/armor27/detector.hpp)、[候选框检测](../src/detector.cpp)和[分类实现](../src/classifier.cpp)。
 
