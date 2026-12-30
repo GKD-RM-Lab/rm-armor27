@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(armor27_hl VERSION 0.6.1 LANGUAGES CXX)
+project(armor27_hl VERSION 0.6.2 LANGUAGES CXX)
 
 option(ARMOR27_CLASSIFIER_ONLY "Build without the full-frame detector" OFF)
 set(armor27_standalone OFF)
@@ -53,7 +53,7 @@ endfunction()
 
 armor27_library(armor27_classifier classifier classifier.hpp)
 if(NOT ARMOR27_CLASSIFIER_ONLY)
-  armor27_library(armor27 armor27 detector.hpp src/detector.cpp src/corners.cpp)
+  armor27_library(armor27 armor27 detector.hpp src/detector.cpp src/corners.cpp src/stabilizer.cpp)
 endif()
 
 if(ARMOR27_BUILD_TOOLS OR (armor27_standalone AND BUILD_TESTING))

@@ -39,7 +39,7 @@ cv::Mat mosaic(const cv::Mat& frame, cv::Size size) {
 }  // namespace
 
 void benchmark(const Options& o) {
-    armor27::Detector detector;
+    armor27::Detector detector(o.mode);
     const bool simulate = !o.bayer.empty();
     constexpr int warmup = 8;
     cv::Mat frame, raw, converted;
@@ -54,6 +54,7 @@ void benchmark(const Options& o) {
         }
     }
     cap.release();
+    detector.reset();
     cap.open(o.source.string());
     std::vector<double> times, combined;
     size_t boxes = 0, fitted = 0;
@@ -81,7 +82,9 @@ void benchmark(const Options& o) {
     std::cout << "{\n  \"source\": \"" << (simulate ? "simulated RGGB8 from video" : "video")
               << "\",\n  \"opencv\": \"" << CV_VERSION << "\",\n  \"opencv_threads\": " << cv::getNumThreads()
               << ",\n  \"resolution\": [" << size.width << ", " << size.height << "],\n  \"color\": \""
-              << toString(o.color) << "\",\n  \"warmup_frames\": " << std::min<size_t>(warmup, n)
+              << toString(o.color) << "\",\n  \"stabilized\": "
+              << (o.mode == armor27::CornerMode::Stabilized ? "true" : "false")
+              << ",\n  \"warmup_frames\": " << std::min<size_t>(warmup, n)
               << ",\n  \"n\": " << n << ",\n  \"total_boxes\": " << boxes
               << ",\n  \"four_point_fits\": " << fitted << ",\n  \"mean_detector_ms\": " << mean
               << ",\n  \"median_detector_ms\": " << percentile(times, 0.5)

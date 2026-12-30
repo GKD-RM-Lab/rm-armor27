@@ -1,4 +1,5 @@
 #include "armor27/detector.hpp"
+#include "geometry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +11,7 @@ namespace armor27 {
 namespace {
 // The padded warp keeps both flanks of the LED peaks even when the detection
 // box touches a bright center. All distances below are in this 64-pixel patch.
-constexpr int kPad = 8, kCount = 48, kMinInliers = 22;
+constexpr int kPad = 8, kCount = 48, kMinInliers = 22, kMinSplit = 6;
 const Corners patch{{{8, 8}, {71, 8}, {71, 71}, {8, 71}}};
 
 // Traverse each side clockwise. x is distance along the side and y is depth.
@@ -37,10 +38,11 @@ struct Profile {
     const Peak* end() const { return begin() + size; }
 };
 
-// A single dim side gets a second pass. Average five neighboring profiles
+// For a single dim side, average five and, if necessary, seven profiles
 // along the edge and only search close to the rim to avoid interior strokes.
-template<bool weak>
+template<int window>
 void ridges(const cv::Mat& crop, int channel, int side, int x, Profile& peaks) {
+    constexpr bool weak = window > 0;
     constexpr int radius = weak ? 7 : 5, pad = radius + 1;
     constexpr int last = pad + (weak ? 9 : 13);
     static_assert(pad <= kPad && last - pad + radius < 64);
@@ -52,14 +54,14 @@ void ridges(const cv::Mat& crop, int channel, int side, int x, Profile& peaks) {
     for (int i = 0; i <= last + radius; ++i, pos += step) {
         if constexpr (weak) {
             int main = 0, green = 0, other = 0;
-            for (int j = -2; j <= 2; ++j) {
+            for (int j = -window; j <= window; ++j) {
                 const auto& p = crop.at<cv::Vec3b>(pos + (side % 2 ? cv::Point(0, j) : cv::Point(j, 0)));
                 main += p[channel];
                 green += p[1];
                 other += p[2 - channel];
             }
             color[i] = main - std::max(green, other);
-            light[i] = (2 * main - green - other) * 0.1f;
+            light[i] = (2 * main - green - other) * (0.5f / (2 * window + 1));
         } else {
             const auto& p = crop.at<cv::Vec3b>(pos);
             color[i] = p[channel] - std::max(p[1], p[2 - channel]);
@@ -68,7 +70,8 @@ void ridges(const cv::Mat& crop, int channel, int side, int x, Profile& peaks) {
     }
     for (int i = radius; i <= last; ++i) {
         if (light[i] <= light[i - 1] || light[i] < light[i + 1]) continue;
-        if (weak ? color[i] < 5 * 7 : *std::max_element(color + i - 2, color + i + 3) < 16) continue;
+        if (weak ? color[i] < (2 * window + 1) * 7
+                 : *std::max_element(color + i - 2, color + i + 3) < 16) continue;
         // Use the higher background on either flank to handle asymmetric bloom.
         const float bg = std::max(*std::min_element(light + i - radius, light + i),
                                   *std::min_element(light + i + 1, light + i + radius + 1));
@@ -93,20 +96,119 @@ void ridges(const cv::Mat& crop, int channel, int side, int x, Profile& peaks) {
 
 struct Line {
     cv::Point2f a, b;
-    float offset, slope;
+    float offset = 0, slope = 0;
     std::vector<cv::Point2f> samples;
 };
+
+// Keep the same support and extrapolation limits for all candidate lines.
+bool plausible(float slope, float offset, size_t count) {
+    const float tilt = std::abs(slope);
+    return count >= kMinInliers && tilt <= 0.33f && offset - 31.5f * tilt >= -3 &&
+           offset + 31.5f * tilt <= 20 && (count >= 34 || (tilt <= 0.20f && offset <= 9));
+}
+
+using Profiles = std::array<Profile, kCount>;
+using Observations = std::array<Peak, kCount>;
+
+// A bright reflection can split the LED response into two ridges. Among
+// comparable peaks prefer the inner one, away from the outer colored halo.
+// A few isolated extra peaks do not warrant changing a normal fit.
+bool splitRidges(const Profiles& profiles, Observations& peaks) {
+    int split = 0;
+    for (int i = 0; i < kCount; ++i) {
+        float best = 0;
+        for (auto p : profiles[i]) {
+            if (p.depth <= 11) best = std::max(best, p.strength);
+        }
+        if (best <= 0) continue;
+        int strong = 0;
+        for (auto p : profiles[i]) {
+            if (p.depth > 11) continue;  // Interior strokes can be brighter than the rim.
+            if (p.strength >= 0.78f * best) peaks[i] = {p.depth, std::min(best, 150.f)};
+            if (p.strength >= std::max(0.30f * best, 40.f)) ++strong;
+        }
+        split += strong >= 2;
+    }
+    return split >= kMinSplit;
+}
+
+// When neither ridge is continuous, measure one chroma centroid per profile.
+// Taper both ends of the window to reduce the influence of strokes and glare.
+Observations chromaCenters(const cv::Mat& crop, int channel, int side) {
+    Observations centers{};
+    const auto step = cv::Point(local(side, 0, 1) - local(side, 0, 0));
+    for (int i = 0; i < kCount; ++i) {
+        float c[20];
+        auto p = cv::Point(local(side, float(i + kPad), -5));
+        for (int j = 0; j < 20; ++j, p += step) {
+            const auto v = crop.at<cv::Vec3b>(p);
+            c[j] = v[channel] - 0.5f * (v[1] + v[2 - channel]);
+        }
+        const float bg = std::max(*std::min_element(c, c + 6), *std::min_element(c + 13, c + 20));
+        const float contrast = *std::max_element(c + 4, c + 16) - bg;
+        if (contrast < 12) continue;
+        const float floor = bg + 0.30f * contrast;
+        float sum = 0, moment = 0;
+        for (int j = 1; j <= 16; ++j) {
+            const float taper = std::min({1.f, (j + 1) * 0.20f, (17 - j) * 0.25f});
+            const float w = std::max(0.f, c[j] - floor) * taper;
+            sum += w;
+            moment += (j - 5) * w;
+        }
+        if (sum > 0) centers[i] = {moment / sum, std::min(contrast, 80.f)};
+    }
+    return centers;
+}
+
+// Cauchy weights progressively suppress outlying profiles. In the ambiguous
+// centroid case, bias the slope toward the measured box edge in patch space.
+bool refit(const Observations& data, int side, bool centroid, Line& line) {
+    float slope = 0, offset = line.offset;
+    for (float scale : {6.f, 2.5f, 1.4f}) {
+        float sum = 0, sx = 0, sy = 0, xx = 0, xy = 0;
+        for (int i = 0; i < kCount; ++i) {
+            const float x = i - 23.5f, y = data[i].depth;
+            const float u = (y - slope * x - offset) / scale;
+            const float w = data[i].strength / (1 + u * u);
+            sum += w;
+            sx += w * x; sy += w * y; xx += w * x * x; xy += w * x * y;
+        }
+        if (sum <= 0 || sum * xx - sx * sx < 1.f) return false;
+        if (centroid) xx += 90.f * sum;
+        slope = (sum * xy - sx * sy) / (sum * xx - sx * sx);
+        offset = (sy - slope * sx) / sum;
+    }
+    if (std::abs(slope - line.slope) > 0.32f || std::abs(offset - line.offset) > 7.5f) return false;
+    int left = 0, right = 0, close = 0;
+    std::vector<cv::Point2f> inliers;
+    inliers.reserve(kCount);
+    for (int i = 0; i < kCount; ++i) {
+        if (data[i].strength <= 0) continue;
+        const float distance = std::abs(data[i].depth - offset - slope * (i - 23.5f));
+        if (distance >= 2.3f) continue;
+        close += distance < 1.f;
+        left += i < 16; right += i >= 32;
+        inliers.push_back(local(side, float(i + kPad), data[i].depth));
+    }
+    if ((!centroid && close < 40) || left < 5 || right < 5 ||
+        !plausible(slope, offset, inliers.size())) return false;
+    line.samples.swap(inliers);
+    line.slope = slope;
+    line.offset = offset;
+    return true;
+}
 
 // A small slope/intercept accumulator seeds the fit even when several profiles
 // contain stronger, inconsistent peaks. Only one observation per profile can
 // contribute to the subsequent least-squares fit.
-template<bool weak = false>
+template<int window = 0>
 bool fitLine(const cv::Mat& crop, int channel, int side, Line& line) {
-    std::array<Profile, kCount> profiles;
-    int available = 0;
+    Profiles profiles;
+    int available = 0, multiple = 0;
     for (int i = 0; i < kCount; ++i) {
-        ridges<weak>(crop, channel, side, i + kPad, profiles[i]);
+        ridges<window>(crop, channel, side, i + kPad, profiles[i]);
         available += profiles[i].size > 0;
+        multiple += profiles[i].size > 1;
     }
     if (available < kMinInliers) return false;
     float best = 0, slope = 0, offset = 0;
@@ -157,26 +259,19 @@ bool fitLine(const cv::Mat& crop, int channel, int side, Line& line) {
         slope = (n * xy - sx * sy) / (n * xx - sx * sx);
         offset = (sy - slope * sx) / n;
     }
-    if (std::abs(slope) > 0.33f || offset - 31.5f * std::abs(slope) < -3 ||
-        offset + 31.5f * std::abs(slope) > 20) return false;
-    if (std::abs(slope) > 0.20f && line.samples.size() < 34) return false;
-    if (offset > 9 && line.samples.size() < 34) return false;
+    if (!plausible(slope, offset, line.samples.size())) return false;
     line.offset = offset;
     line.slope = slope;
-    line.a = local(side, 0, offset - 31.5f * slope);
-    line.b = local(side, 63, offset + 31.5f * slope);
+    if (window == 0 && multiple >= kMinSplit) {
+        Observations peaks{};
+        if (splitRidges(profiles, peaks) && !refit(peaks, side, false, line))
+            refit(chromaCenters(crop, channel, side), side, true, line);
+    }
+    line.a = local(side, 0, line.offset - 31.5f * line.slope);
+    line.b = local(side, 63, line.offset + 31.5f * line.slope);
     return true;
 }
 
-bool valid(const Corners& pts, cv::Size size) {
-    for (int i = 0; i < 4; ++i) {
-        auto p = pts[i], u = pts[(i + 1) % 4] - p, v = pts[(i + 2) % 4] - pts[(i + 1) % 4];
-        if (!(p.x >= 0 && p.x <= size.width - 1 && p.y >= 0 && p.y <= size.height - 1 &&
-              u.dot(u) >= 100 && u.cross(v) > 0.4 * cv::norm(u) * cv::norm(v))) return false;
-    }
-    return pts[0].x + pts[3].x < pts[1].x + pts[2].x &&
-           pts[0].y + pts[1].y < pts[2].y + pts[3].y;
-}
 }  // namespace
 
 bool fitRimCorners(const cv::Mat& bgr, Plate& plate) {
@@ -187,7 +282,7 @@ bool fitRimCorners(const cv::Mat& bgr, Plate& plate) {
     if (bgr.empty() || bgr.dims != 2 || bgr.type() != CV_8UC3 ||
         (plate.color != Color::Red && plate.color != Color::Blue))
         throw std::invalid_argument("Expected a BGR frame and a red or blue plate");
-    if (!valid(plate.box, bgr.size())) return false;
+    if (!detail::validRim(plate.box, bgr.size())) return false;
     const auto inverse = cv::getPerspectiveTransform(patch.data(), plate.box.data());
     cv::Mat crop;
     cv::warpPerspective(bgr, crop, inverse, {80, 80}, cv::INTER_LINEAR | cv::WARP_INVERSE_MAP,
@@ -200,7 +295,8 @@ bool fitRimCorners(const cv::Mat& bgr, Plate& plate) {
         if (weak >= 0) return false;
         weak = i;
     }
-    if (weak >= 0 && !fitLine<true>(crop, channel, weak, lines[weak])) return false;
+    if (weak >= 0 && !fitLine<2>(crop, channel, weak, lines[weak]) &&
+        !fitLine<3>(crop, channel, weak, lines[weak])) return false;
     // A digit stroke can mimic a missing side, but it sits much farther
     // inside the enclosing rectangle than the opposite LED centerline.
     for (int i = 0; i < 2; ++i) {
@@ -218,7 +314,7 @@ bool fitRimCorners(const cv::Mat& bgr, Plate& plate) {
         points[i] = s.a + u * ((t.a - s.a).cross(v) / u.cross(v));
     }
     cv::perspectiveTransform(points, points, inverse);
-    if (!valid(points, bgr.size())) return false;
+    if (!detail::validRim(points, bgr.size())) return false;
     double squared = 0;
     int count = 0, weakest = kCount;
     for (int i = 0; i < 4; ++i) {

@@ -1,10 +1,10 @@
 {
-  "version": "0.6.1",
+  "version": "0.6.2",
   "os": "Windows x64",
   "cpu": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
   "compiler": "MSVC 19.43, Release",
   "opencv": "4.10.0",
-  "timing": "Wall time from process launch to exit, including decoding, detection, classification, four-point fitting, drawing, MP4 encoding and JSONL output. Each mode warmed up once, then alternated for three runs. Output verified against results/red-3.jsonl outside the timer.",
+  "timing": "Wall time from process launch to exit, including decoding, detection, classification, four-point fitting and stabilization, drawing, MP4 encoding and JSONL output. Each mode warmed up once, then alternated for three runs. Output verified against results/red-3.jsonl outside the timer.",
   "video": "examples/red-3.mp4",
   "input_fps": 30,
   "resolution": [
@@ -15,56 +15,56 @@
     {
       "run": 1,
       "color": "both",
-      "seconds": 7.751433,
-      "throughput_fps": 115.85,
+      "seconds": 7.798141,
+      "throughput_fps": 115.156,
       "frames": 898,
-      "four_point_fits": 1010,
-      "video_bytes": 13807248
+      "four_point_fits": 1026,
+      "video_bytes": 13607324
     },
     {
       "run": 1,
       "color": "red",
-      "seconds": 6.424278,
-      "throughput_fps": 139.782,
+      "seconds": 6.415482,
+      "throughput_fps": 139.974,
       "frames": 898,
-      "four_point_fits": 1010,
-      "video_bytes": 13807248
+      "four_point_fits": 1026,
+      "video_bytes": 13607324
     },
     {
       "run": 2,
       "color": "both",
-      "seconds": 7.699945,
-      "throughput_fps": 116.624,
+      "seconds": 7.757279,
+      "throughput_fps": 115.762,
       "frames": 898,
-      "four_point_fits": 1010,
-      "video_bytes": 13807248
+      "four_point_fits": 1026,
+      "video_bytes": 13607324
     },
     {
       "run": 2,
       "color": "red",
-      "seconds": 6.402445,
-      "throughput_fps": 140.259,
+      "seconds": 6.412395,
+      "throughput_fps": 140.041,
       "frames": 898,
-      "four_point_fits": 1010,
-      "video_bytes": 13807248
+      "four_point_fits": 1026,
+      "video_bytes": 13607324
     },
     {
       "run": 3,
       "color": "both",
-      "seconds": 8.128292,
-      "throughput_fps": 110.478,
+      "seconds": 8.226447,
+      "throughput_fps": 109.16,
       "frames": 898,
-      "four_point_fits": 1010,
-      "video_bytes": 13807248
+      "four_point_fits": 1026,
+      "video_bytes": 13607324
     },
     {
       "run": 3,
       "color": "red",
-      "seconds": 6.483376,
-      "throughput_fps": 138.508,
+      "seconds": 6.519212,
+      "throughput_fps": 137.747,
       "frames": 898,
-      "four_point_fits": 1010,
-      "video_bytes": 13807248
+      "four_point_fits": 1026,
+      "video_bytes": 13607324
     }
   ],
   "commands": [

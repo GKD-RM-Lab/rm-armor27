@@ -55,56 +55,56 @@
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.350463,
-        "fps": 821.771
+        "seconds": 0.371159,
+        "fps": 775.947
       },
       "glare": {
         "correct": 283,
         "unknown": 3,
         "miss": 2,
         "wrong": 0,
-        "seconds": 0.382033,
-        "fps": 753.861
+        "seconds": 0.400374,
+        "fps": 719.327
       },
       "oblique": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.388707,
-        "fps": 740.917
+        "seconds": 0.381834,
+        "fps": 754.255
       },
       "motion": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.386472,
-        "fps": 745.204
+        "seconds": 0.405955,
+        "fps": 709.438
       },
       "small": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.383296,
-        "fps": 751.377
+        "seconds": 0.403039,
+        "fps": 714.57
       },
       "broken_rim": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.382686,
-        "fps": 752.575
+        "seconds": 0.394696,
+        "fps": 729.676
       },
       "mixed": {
         "correct": 283,
         "unknown": 0,
         "miss": 5,
         "wrong": 0,
-        "seconds": 0.385783,
-        "fps": 746.534
+        "seconds": 0.378135,
+        "fps": 761.632
       },
       "positive": {
         "correct": 2006,
@@ -166,56 +166,56 @@
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.399713,
-        "fps": 720.517
+        "seconds": 0.372354,
+        "fps": 773.456
       },
       "glare": {
         "correct": 283,
         "unknown": 3,
         "miss": 2,
         "wrong": 0,
-        "seconds": 0.452335,
-        "fps": 636.696
+        "seconds": 0.37801,
+        "fps": 761.884
       },
       "oblique": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.419159,
-        "fps": 687.09
+        "seconds": 0.390949,
+        "fps": 736.67
       },
       "motion": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.431326,
-        "fps": 667.708
+        "seconds": 0.393792,
+        "fps": 731.351
       },
       "small": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.425286,
-        "fps": 677.192
+        "seconds": 0.388819,
+        "fps": 740.704
       },
       "broken_rim": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.449577,
-        "fps": 640.603
+        "seconds": 0.387277,
+        "fps": 743.655
       },
       "mixed": {
         "correct": 283,
         "unknown": 0,
         "miss": 5,
         "wrong": 0,
-        "seconds": 0.418813,
-        "fps": 687.659
+        "seconds": 0.380602,
+        "fps": 756.697
       },
       "positive": {
         "correct": 2006,
@@ -277,56 +277,56 @@
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.435639,
-        "fps": 661.098
+        "seconds": 0.399348,
+        "fps": 721.175
       },
       "glare": {
         "correct": 283,
         "unknown": 3,
         "miss": 2,
         "wrong": 0,
-        "seconds": 0.452593,
-        "fps": 636.334
+        "seconds": 0.425948,
+        "fps": 676.139
       },
       "oblique": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.454493,
-        "fps": 633.672
+        "seconds": 0.424369,
+        "fps": 678.655
       },
       "motion": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.455947,
-        "fps": 631.652
+        "seconds": 0.434036,
+        "fps": 663.539
       },
       "small": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.463453,
-        "fps": 621.422
+        "seconds": 0.435975,
+        "fps": 660.589
       },
       "broken_rim": {
         "correct": 288,
         "unknown": 0,
         "miss": 0,
         "wrong": 0,
-        "seconds": 0.477024,
-        "fps": 603.743
+        "seconds": 0.42282,
+        "fps": 681.141
       },
       "mixed": {
         "correct": 283,
         "unknown": 0,
         "miss": 5,
         "wrong": 0,
-        "seconds": 0.471751,
-        "fps": 610.492
+        "seconds": 0.41662,
+        "fps": 691.277
       },
       "positive": {
         "correct": 2006,

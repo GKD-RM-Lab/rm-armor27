@@ -84,7 +84,25 @@ void process(armor27::Detector& detector, const cv::Mat& frame) {
 }
 ```
 
-每个处理线程在循环外创建一个 `armor27::Detector` 并复用。`detect` 不修改输入，每帧独立判断。只搜蓝色时传 `armor27::Color::Blue`，省略颜色时同时搜索两方。
+`detect` 不修改输入。只搜蓝色时传 `armor27::Color::Blue`，省略颜色时同时搜索两方。默认构造的 `armor27::Detector` 对每帧独立拟合，适合处理单张照片或无序图像。
+
+### 连续视频的四点防抖
+
+视频命令行默认开启防抖。C++ 接入时，为每路视频在循环外创建一个实例，按顺序传入每一帧。`detect` 和 `detectArmors` 共用同一份历史，每帧只选一个调用。
+
+```cpp
+armor27::Detector detector(armor27::CornerMode::Stabilized);
+cv::Mat frame;
+while (video.read(frame)) {
+    const auto armors = detector.detectArmors(frame);
+    // 对每块板使用 armor.points 解算 PnP。
+}
+detector.reset();  // 切换视频、跳帧或更换 ROI 时清空历史。
+```
+
+防抖只处理当帧拟合成功的四点，`points`、`center` 和 `center_norm` 同步更新。`fit_rms_px` 和 `min_inliers` 保留当前帧的原始拟合质量。帧序跳变时请主动重置。分辨率变化、关闭角点拟合或空检测帧会自动清除历史。快速变向时滤波可能引入短时偏差，已有外部滤波器时可用默认构造，命令行可加 `--raw-corners`。
+
+如果自行调用 `fitRimCorners`，也可以在循环外创建 `armor27::CornerStabilizer filter`，每帧对完整的 `std::vector<armor27::Plate>` 调用一次 `filter.update(plates, frame.size())`，空列表也需传入。已使用 `CornerMode::Stabilized` 时无需重复过滤。
 
 `armor27::drawPlates(frame, plates)` 直接在可写的图像上绘制标注。每块板的四个 `points` 用青色实线依次连成闭环，半透明线连接 `0–2` 和 `1–3`。未得到完整四点时只画白色 `box` 和类别标签。绘图不会修改传给 PnP 的像点。
 
@@ -121,7 +139,7 @@ void process(armor27::Detector& detector, const cv::Mat& frame) {
 
 若将所有像点平移为 `(u - dx, v - dy)`，主点也要同步改为 `(cx - dx, cy - dy)`，焦距和畸变系数保持不变。以四点均值为二维原点时，`dx`、`dy` 就是 `armor.center.x`、`armor.center.y`。直接使用整帧像点即可省去这一步。[坐标测试](../tests/corners_test.cpp)用同一个倾斜目标验证了两种输入求出的三维中心一致。
 
-以[实拍第 0 帧](corners.png)为例，左上角为 `(559.752, 469.368)`，四点均值为 `(588.758, 495.562)`。若把均值移到原点，左上角变为 `(-29.006, -26.194)`。像点和主点都减去同一个偏移后，投影公式中的 `u - cx` 和 `v - cy` 保持不变。只移动四个像点会丢掉板在整幅图中的位置信息。
+以[实拍第 0 帧](corners.png)为例，左上角为 `(559.752, 469.367)`，四点均值为 `(588.758, 495.573)`。若把均值移到原点，左上角变为 `(-29.006, -26.206)`。像点和主点都减去同一个偏移后，投影公式中的 `u - cx` 和 `v - cy` 保持不变。只移动四个像点会丢掉板在整幅图中的位置信息。
 
 [示例头文件](../examples/pnp.hpp)可直接复制到应用里，使用时再链接 `opencv_calib3d`。`camera_matrix` 和 `distort_coeffs` 应来自当前分辨率和镜头的标定。已校正且采用新相机矩阵的画面请传入新内参和空畸变系数。
 

@@ -69,11 +69,83 @@ void checkCornerLinks() {
         }
     }
     require(image.at<cv::Vec3b>(40, 80)[1] == 0, "Duplicate candidate box over fitted rim");
+    // These coordinates all round to the original integer positions. The
+    // rasterizer should still resolve the fractional movement of the top edge.
+    cv::Mat moved = cv::Mat::zeros(image.size(), image.type());
+    for (auto& point : plate.points) point.y += 0.375f;
+    drawPlates(moved, {plate});
+    const cv::Rect top(60, 48, 30, 10);
+    require(cv::norm(moved(top), image(top), cv::NORM_INF) > 10, "Rounded subpixel overlay");
     plate.points.clear();
     image.setTo(0);
     drawPlates(image, {plate});
     require(image.at<cv::Vec3b>(40, 80)[1] > 150 && cv::norm(image(cv::Rect(20, 48, 120, 76)),
             cv::NORM_INF) == 0, "Missing fit should show only the candidate box and label");
+}
+
+void checkStabilization() {
+    const cv::Size size(640, 480);
+    auto panel = [&](float x) {
+        Plate p{Color::Red, Label::Three, .95f, {}};
+        p.points = {{x - 25, 80}, {x + 25, 80}, {x + 25, 120}, {x - 25, 120}};
+        p.center = {x, 100};
+        p.center_norm = {x / size.width, 100.f / size.height};
+        p.fit_rms_px = .6f;
+        p.min_inliers = 36;
+        return p;
+    };
+    CornerStabilizer filter;
+    std::vector<Plate> frames{panel(100), panel(300)};
+    filter.update(frames, size);
+    frames = {panel(300.08f), panel(99.92f)};
+    filter.update(frames, size);
+    require(frames[0].points == panel(300).points && frames[1].points == panel(100).points,
+            "Stationary panels drifted or swapped when detection order changed");
+    require(frames[0].center == panel(300).center && frames[0].center_norm == panel(300).center_norm,
+            "Filtered center is inconsistent");
+    for (int i = 1; i <= 8; ++i) {
+        frames = {panel(100.f + 8 * i)};
+        filter.update(frames, size);
+        require(std::abs(frames[0].center.x - (100 + 8 * i)) < .25f, "Lag during translation");
+    }
+    for (int i = 0; i < 4; ++i) {
+        frames = {panel(164)};
+        filter.update(frames, size);
+        require(std::abs(frames[0].center.x - 164) < .25f, "Overshoot after stopping");
+    }
+    // Missing measurements, explicit resets and stream changes must start fresh.
+    auto fresh = [&](Plate plate, cv::Size resolution) {
+        frames = {plate};
+        filter.update(frames, resolution);
+        require(frames.front().points == plate.points, "Stale geometry after discontinuity");
+    };
+    auto missing = panel(164);
+    missing.points.clear();
+    fresh(missing, size);
+    fresh(panel(164.1f), size);
+    frames.clear();
+    filter.update(frames, size);
+    fresh(panel(164), size);
+    filter.reset();
+    fresh(panel(164.1f), size);
+    auto other = panel(164);
+    other.color = Color::Blue;
+    fresh(other, size);
+    other = panel(164.1f);
+    other.color = Color::Blue;
+    other.label = Label::One;
+    fresh(other, size);
+    other = panel(164);
+    other.color = Color::Blue;
+    other.label = Label::One;
+    fresh(other, {800, 600});
+    // Neither one-to-many nor many-to-one matches may transfer history.
+    fresh(panel(100), size);
+    frames = {panel(100.08f), panel(106)};
+    filter.update(frames, size);
+    require(frames[0].points == panel(100.08f).points && frames[1].points == panel(106).points,
+            "Ambiguous split reused a prior plate");
+    fresh(panel(100), size);
 }
 
 void checkShadows(Detector& detector, const cv::Mat& photo) {
@@ -129,6 +201,7 @@ int main(int argc, char** argv) {
         require(!photo.empty(), "Photo failed to load");
         checkPhoto(detector, photo);
         checkCornerLinks();
+        checkStabilization();
         checkColors(detector, photo);
         checkShadows(detector, photo);
         for (const auto& bad : {cv::Mat(), cv::Mat(3, 4, CV_8U), cv::Mat(3, 4, CV_32FC3)}) {

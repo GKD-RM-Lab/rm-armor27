@@ -185,6 +185,9 @@ std::vector<Plate> Detector::detect(const cv::Mat& bgr, Color color, bool fitCor
     }
     if (fitCorners) {
         for (auto& plate : results) fitRimCorners(bgr, plate);
+        if (mode_ == CornerMode::Stabilized) stabilizer_.update(results, bgr.size());
+    } else {
+        reset();
     }
     return results;
 }
@@ -213,22 +216,26 @@ void drawPlates(cv::Mat& bgr, const std::vector<Plate>& plates) {
         std::vector<cv::Point> pts(plate.box.begin(), plate.box.end());
         const auto r = cv::boundingRect(pts);
         if (plate.points.size() == 4) {
-            pts.assign(plate.points.begin(), plate.points.end());
+            // Keep fractional positions until rasterization. Rounding every
+            // vertex first makes tiny movements look like whole-pixel jumps.
+            constexpr int shift = 4, scale = 1 << shift;
+            for (int i = 0; i < 4; ++i) pts[i] = cv::Point(plate.points[i] * scale);
             const cv::Scalar cyan(246, 230, 55);
             // Blend just the two diagonals within this plate to keep the glyph visible.
-            const auto roi = cv::boundingRect(pts) & cv::Rect({}, bgr.size());
+            const auto roi = cv::boundingRect(plate.points) & cv::Rect({}, bgr.size());
             if (!roi.empty()) {
                 auto panel = bgr(roi);
                 auto lines = panel.clone();
                 for (int i = 0; i < 2; ++i)
-                    cv::line(lines, pts[i] - roi.tl(), pts[i + 2] - roi.tl(), cyan, 1, cv::LINE_AA);
+                    cv::line(lines, pts[i] - roi.tl() * scale, pts[i + 2] - roi.tl() * scale,
+                             cyan, 1, cv::LINE_AA, shift);
                 cv::addWeighted(lines, 0.45, panel, 0.55, 0, panel);
             }
-            cv::polylines(bgr, pts, true, cyan, 1, cv::LINE_AA);
+            cv::polylines(bgr, pts, true, cyan, 1, cv::LINE_AA, shift);
             for (size_t i = 0; i < pts.size(); ++i) {
                 const auto dot = i == 0 ? cv::Scalar(0, 222, 255) : cyan;
-                cv::circle(bgr, pts[i], 4, {20, 16, 16}, cv::FILLED, cv::LINE_AA);
-                cv::circle(bgr, pts[i], 2, dot, cv::FILLED, cv::LINE_AA);
+                cv::circle(bgr, pts[i], 4 * scale, {20, 16, 16}, cv::FILLED, cv::LINE_AA, shift);
+                cv::circle(bgr, pts[i], 2 * scale, dot, cv::FILLED, cv::LINE_AA, shift);
             }
         } else {
             cv::polylines(bgr, pts, true, {243, 248, 250}, 1, cv::LINE_AA);

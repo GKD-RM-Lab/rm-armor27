@@ -1,9 +1,12 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <opencv2/core.hpp>
 #include <opencv2/videoio.hpp>
@@ -21,6 +24,103 @@ cv::FileStorage parse(std::string line) {
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
+
+// Offline diagnostic only. Use the box for association even when a rim fit
+// fails, so an isolated missing fit does not silently disappear from the count.
+struct Observation {
+    std::string color;
+    cv::Point2d center{}, mean{};
+    double height;
+    bool fitted;
+    std::array<cv::Point2d, 4> relative{};
+
+    explicit Observation(const cv::FileNode& plate) : color(plate["color"].string()) {
+        const auto box = plate["box"], points = plate["points"];
+        const auto pixel = [](const cv::FileNode& p) { return cv::Point2d(double(p[0]), double(p[1])); };
+        for (int i = 0; i < 4; ++i) center += pixel(box[i]) * 0.25;
+        height = cv::norm(pixel(box[1]) - pixel(box[2]));
+        fitted = points.size() == 4;
+        if (fitted) {
+            for (int i = 0; i < 4; ++i) {
+                relative[i] = pixel(points[i]);
+                mean += relative[i] * 0.25;
+            }
+            for (auto& p : relative) p -= mean;
+        }
+    }
+};
+
+using Frame = std::vector<Observation>;
+
+const Observation* uniqueNeighbor(const Observation& p, const Frame& frame) {
+    const Observation* found = nullptr;
+    for (const auto& q : frame) {
+        if (p.color != q.color || cv::norm(p.center - q.center) >= 0.75 * std::max(p.height, q.height))
+            continue;
+        if (found) return nullptr;
+        found = &q;
+    }
+    return found;
+}
+
+struct Stability {
+    Frame previous, middle;
+    std::vector<double> errors, slowErrors;
+    size_t jumps = 0, gaps = 0;
+
+    void add(Frame next) {
+        for (const auto& p : middle) {
+            const auto* a = uniqueNeighbor(p, previous);
+            const auto* b = uniqueNeighbor(p, next);
+            if (!a || !b || !a->fitted || !b->fitted) continue;
+            if (!p.fitted) {
+                ++gaps;
+                continue;
+            }
+            // Remove translation and constant-rate shape changes. Real angular
+            // acceleration can still contribute to this residual.
+            const bool slow = cv::norm(p.center - a->center) < 2 && cv::norm(p.center - b->center) < 2;
+            double worst = 0;
+            for (int i = 0; i < 4; ++i) {
+                const auto predicted = (a->relative[i] + b->relative[i]) * 0.5;
+                errors.push_back(cv::norm(p.relative[i] - predicted));
+                // For nearly stationary boxes also check the absolute pixel
+                // coordinates, so shaking the whole rim cannot be hidden.
+                if (slow) {
+                    const auto center = (a->mean + b->mean) * .5;
+                    slowErrors.push_back(cv::norm(p.relative[i] + p.mean - predicted - center));
+                }
+                worst = std::max(worst, errors.back());
+            }
+            jumps += worst > 2.0;
+        }
+        previous = std::move(middle);
+        middle = std::move(next);
+    }
+
+    void report(bool checkSample) {
+        if (checkSample) require(errors.size() >= 4 * 900, "Too few matched triplets in red-3");
+        if (errors.empty()) return;
+        const auto percentile95 = [](std::vector<double>& values) {
+            std::sort(values.begin(), values.end());
+            return values[size_t(std::ceil(0.95 * values.size())) - 1];
+        };
+        const double p95 = percentile95(errors);
+        if (checkSample) {
+            require(p95 < 0.95 && jumps <= 8 && gaps <= 10, "Unstable corners in red-3");
+            require(slowErrors.size() >= 4 * 80 && percentile95(slowErrors) < .4,
+                    "Unstable low-speed corners in red-3");
+        }
+        std::cout << ",\n  \"shape_triplets\": " << errors.size() / 4
+                  << ",\n  \"shape_p95_px\": " << p95
+                  << ",\n  \"shape_triplets_over_2px\": " << jumps
+                  << ",\n  \"isolated_fit_gaps\": " << gaps;
+        if (!slowErrors.empty()) {
+            std::cout << ",\n  \"slow_triplets\": " << slowErrors.size() / 4
+                      << ",\n  \"slow_corner_p95_px\": " << percentile95(slowErrors);
+        }
+    }
+};
 
 void compare(const cv::FileNode& p, const cv::FileNode& q) {
     for (const auto key : {"color", "name"})
@@ -83,6 +183,7 @@ int main(int argc, char** argv) {
         std::ifstream reference(argv[1]), actual(argv[2]);
         require(reference && actual, "Unable to open JSONL input");
         std::string a, b;
+        Stability stability;
         for (; std::getline(reference, a); ++frame) {
             require(bool(std::getline(actual, b)), "Missing frame");
             const auto ref = parse(a), row = parse(b);
@@ -91,12 +192,15 @@ int main(int argc, char** argv) {
             const auto expected = ref["plates"], plates = row["plates"];
             require(plates.isSeq() && expected.size() == plates.size(), "Candidate count changed");
             int count = 0, fits = 0;
+            Frame current;
             for (int j = 0; j < int(plates.size()); ++j) {
                 compare(expected[j], plates[j]);
-                fits += plates[j]["points"].size() == 4;
+                current.emplace_back(plates[j]);
+                fits += current.back().fitted;
                 count += plates[j]["name"].string() == "three" && plates[j]["color"].string() == "red";
                 unknown += plates[j]["name"].string() == "unknown";
             }
+            stability.add(std::move(current));
             fitted += fits;
             framesWithFit += fits > 0;
             framesWithTwoFits += fits == 2;
@@ -129,7 +233,9 @@ int main(int argc, char** argv) {
                   << ",\n  \"unclassified_boxes\": " << unknown
                   << ",\n  \"other_typed_boxes\": " << boxes - threes - unknown
                   << ",\n  \"four_point_fits\": " << fitted << ",\n  \"frames_with_fit\": " << framesWithFit
-                  << ",\n  \"frames_with_two_fits\": " << framesWithTwoFits << "\n}\n";
+                  << ",\n  \"frames_with_two_fits\": " << framesWithTwoFits;
+        stability.report(argc == 4);
+        std::cout << "\n}\n";
     } catch (const std::exception& e) {
         std::cerr << "Frame " << frame << ": " << e.what() << '\n';
         return 1;

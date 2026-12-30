@@ -2,6 +2,7 @@
 #include "../examples/pnp.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <numeric>
@@ -116,6 +117,94 @@ void checkOrigin(const cv::Matx33d& front) {
             "Pixel origin changed the recovered pose");
 }
 
+enum class Reflection { None, Parallel, Crossing, Partial };
+
+// Render another streak of the same team color near the two horizontal LEDs.
+// The reflection moves independently of the projected corners.
+void addReflection(cv::Mat& image, const std::vector<cv::Point2d>& truth, Color color,
+                   Reflection mode, int height, int frame) {
+    cv::Mat ghost = cv::Mat::zeros(image.size(), CV_8UC3);
+    const auto led = color == Color::Red ? cv::Scalar(10, 32, 220) : cv::Scalar(220, 32, 10);
+    for (int side : {0, 2}) {
+        const auto a = truth[side], b = truth[side + 1];
+        const auto outward = cv::Point2d(b.y - a.y, a.x - b.x) / cv::norm(b - a);
+        auto pt = [&](double f, double distance) {
+            return cv::Point((a + (b - a) * f + outward * (distance * height)) * 16);
+        };
+        const int width = std::max(1, cvRound(height * 0.022));
+        if (mode == Reflection::Parallel && frame % 3 != 0) {
+            const double gain = (frame + side) % 3 == 1 ? 0.86 : 0.48;
+            cv::line(ghost, pt(0.11, 0.075), pt(0.89, 0.075), led * gain, width, cv::LINE_AA, 4);
+        } else if (mode == Reflection::Crossing) {
+            const bool reverse = (frame + side / 2) % 2 != 0;
+            cv::line(ghost, pt(0.10, reverse ? 0.085 : -0.02), pt(0.90, reverse ? -0.02 : 0.085),
+                     led * 0.88, width, cv::LINE_AA, 4);
+        } else if (mode == Reflection::Partial) {
+            const double f = frame % 2 == 0 ? 0.09 : 0.49;
+            cv::line(ghost, pt(f, 0.078), pt(f + 0.42, 0.078), led * 0.95, width, cv::LINE_AA, 4);
+        }
+    }
+    cv::GaussianBlur(ghost, ghost, {5, 5}, 0.6);
+    cv::add(image, ghost, image);
+}
+
+// Compare the measured frame-to-frame displacement to the true displacement.
+// Never compare different panels or span a failed fit.
+void checkMotion(Reflection mode, const char* name, const cv::Matx33d& front, bool stationary = false) {
+    std::vector<double> errors, changes, depths;
+    int total = 0;
+    for (auto color : {Color::Red, Color::Blue})
+    for (int height : {44, 64, 88}) {
+        std::array<cv::Point2d, 4> previous{};
+        CornerStabilizer stabilizer;
+        bool consecutive = false;
+        for (int frame = 0; frame < 36; ++frame) {
+            ++total;
+            const double u = stationary ? 0.9 : frame * (2 * CV_PI / 36);
+            cv::Matx33d rotation;
+            cv::Rodrigues(cv::Vec3d(0.10 * std::cos(u), 0.78 * std::sin(u), 0.18 * std::cos(2*u)), rotation);
+            cv::Vec3d r;
+            cv::Rodrigues(rotation * front, r);
+            const cv::Vec3d t(0.032 * std::sin(2*u), -0.008 * std::cos(3*u), K(1, 1) * H / height);
+            std::vector<cv::Point2d> truth;
+            cv::projectPoints(model, r, t, K, D, truth);
+            auto image = render(truth, color, 0);
+            if (mode != Reflection::None) addReflection(image, truth, color, mode, height, frame);
+            cv::Mat noise(image.size(), CV_16SC3);
+            cv::RNG(1011 + total).fill(noise, cv::RNG::NORMAL, 0, 4);
+            cv::add(image, noise, image, cv::noArray(), CV_8UC3);
+            std::vector<Plate> plates{candidate(image, color)};
+            auto& plate = plates.front();
+            fitRimCorners(image, plate);
+            stabilizer.update(plates, image.size());
+            if (plate.points.empty()) {
+                consecutive = false;
+                continue;
+            }
+            for (int i = 0; i < 4; ++i) {
+                const auto error = cv::Point2d(plate.points[i]) - truth[i];
+                errors.push_back(cv::norm(error));
+                if (consecutive) changes.push_back(cv::norm(error - previous[i]));
+                previous[i] = error;
+            }
+            consecutive = true;
+            const auto poses = rim_pnp::solve(plate.points, K, D, W, H);
+            require(!poses.empty(), "Missing moving panel pose");
+            depths.push_back(std::abs(poses.front().tvec_m[2] / t[2] - 1));
+        }
+    }
+    require(depths.size() >= 0.98 * total && !changes.empty(), "Poor moving rim coverage");
+    const double worst = *std::max_element(errors.begin(), errors.end());
+    std::cout << ",\n  \"" << name << "\": {\"cases\": " << total << ", \"fitted\": " << depths.size()
+              << ", \"p95_px\": " << p95(errors) << ", \"max_px\": " << worst
+              << ", \"p95_displacement_error_px\": " << p95(changes)
+              << ", \"p95_relative_depth_error\": " << p95(depths) << '}';
+    const bool crossing = mode == Reflection::Crossing;
+    require(p95(errors) < (crossing ? 1.8 : 0.6) && worst < 3 &&
+            p95(changes) < (stationary ? 0.15 : 0.9) && p95(depths) < 0.03,
+            "Unstable moving corners or pose under reflections");
+}
+
 void test() {
     cv::setNumThreads(1);
     const cv::Matx33d front(0, -1, 0, 0, 0, -1, 1, 0, 0);
@@ -197,7 +286,13 @@ void test() {
               << ", \"dim_edge_max_px\": " << *std::max_element(dimErrors.begin(), dimErrors.end())
               << ", \"dim_edge_p95_relative_depth_error\": " << p95(dimDepths)
               << ",\n  \"noisy_missing_edge_cases\": " << dimCases << ", \"noisy_false_fits\": " << noisyFalseFits
-              << ",\n  \"wrong_color_edge_cases\": " << dimCases << ", \"wrong_color_false_fits\": " << glareFalseFits << "\n}\n";
+              << ",\n  \"wrong_color_edge_cases\": " << dimCases << ", \"wrong_color_false_fits\": " << glareFalseFits;
+    checkMotion(Reflection::None, "motion", front);
+    checkMotion(Reflection::Parallel, "parallel_reflection", front);
+    checkMotion(Reflection::Crossing, "crossing_reflection", front);
+    checkMotion(Reflection::Partial, "partial_reflection", front);
+    checkMotion(Reflection::Crossing, "stationary_reflection", front, true);
+    std::cout << "\n}\n";
     require(accepted >= 0.93 * n && p95(errors) < 1 && *std::max_element(errors.begin(), errors.end()) < 3,
             "Poor corner accuracy or coverage");
     require(p95(depths) < 0.03 && p95(reprojections) < 1, "Poor synthetic pose");

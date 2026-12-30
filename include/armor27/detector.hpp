@@ -19,14 +19,45 @@ struct Armor {
     int min_inliers;
 };
 
-// Create one instance per worker and reuse it across frames. No temporal state.
+// Apply once per consecutive frame, including empty frames. The input is the
+// result of detect() in single-frame mode or a batch of fitRimCorners() calls.
+class CornerStabilizer {
+public:
+    void update(std::vector<Plate>& plates, cv::Size imageSize);
+    void reset() { previous_.clear(); }
+
+private:
+    struct Track {
+        Color color;
+        Label label;
+        Corners measured, filtered;  // Center, two half-axes and perspective component.
+        float rms;
+        int inliers;
+        std::array<cv::Point2f, 3> velocity{};
+        bool matched = false;
+
+        bool compatible(const Track& other) const;
+        void follow(const Track& last);
+    };
+    std::vector<Track> previous_;
+    cv::Size size_{};
+};
+
+enum class CornerMode { SingleFrame, Stabilized };
+
+// Use one instance per ordered stream in Stabilized mode. SingleFrame has no
+// temporal state and can also be used on unrelated images.
 class Detector {
 public:
     Detector() = default;
+    explicit Detector(CornerMode mode) : mode_(mode) {}
     Detector(const Detector&) = delete;
     Detector& operator=(const Detector&) = delete;
     Detector(Detector&&) = default;
     Detector& operator=(Detector&&) = default;
+
+    // Call after seeking, skipping frames or switching sources.
+    void reset() { stabilizer_.reset(); }
 
     // Accepts nonempty CV_8UC3 BGR images, including strided views. Never modifies bgr.
     std::vector<Plate> detect(const cv::Mat& bgr, Color color = Color::Both,
@@ -38,6 +69,8 @@ public:
 private:
     cv::Mat mask_, closed_;
     Classifier classifier_;
+    CornerMode mode_ = CornerMode::SingleFrame;
+    CornerStabilizer stabilizer_;
 };
 
 // Fit the LED rim on a detected/classified plate. Does not use the glyph label.

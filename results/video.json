@@ -5,7 +5,13 @@
   "red_3_boxes": 1329,
   "unclassified_boxes": 99,
   "other_typed_boxes": 0,
-  "four_point_fits": 1010,
-  "frames_with_fit": 897,
-  "frames_with_two_fits": 113
+  "four_point_fits": 1026,
+  "frames_with_fit": 898,
+  "frames_with_two_fits": 128,
+  "shape_triplets": 926,
+  "shape_p95_px": 0.719158,
+  "shape_triplets_over_2px": 0,
+  "isolated_fit_gaps": 5,
+  "slow_triplets": 93,
+  "slow_corner_p95_px": 0.197869
 }

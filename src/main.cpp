@@ -22,6 +22,7 @@ const char* usage =
     "A video alone creates outputs/<video-name>/annotated.mp4 and detections.jsonl\n"
     "beside the input. Repeated runs use a numbered folder. Video output is silent.\n"
     "points contains TL, TR, BR, BL in input pixels, or [] if the rim fit failed.\n"
+    "Video corners are stabilized by default. Use --raw-corners for independent fits.\n"
     "With explicit file options, only requested files are written. Use -o - for stdout.\n";
 
 Options parse(int argc, char** argv) {
@@ -48,6 +49,8 @@ Options parse(int argc, char** argv) {
             if (o.preview.empty()) throw std::invalid_argument("Missing preview path");
         } else if (key == "--benchmark") {
             o.benchmark = true;
+        } else if (key == "--raw-corners") {
+            o.mode = armor27::CornerMode::SingleFrame;
         } else if (key == "--bayer") {
             const auto dimension = [](const std::string& s) {
                 size_t end = 0;
@@ -134,10 +137,10 @@ void chooseVideoOutputs(Options& o) {
 }
 
 void run(Options o) {
-    armor27::Detector detector;
     cv::VideoCapture cap;
     cv::Mat image;
     const bool still = cv::haveImageReader(o.source.string());
+    armor27::Detector detector(still ? armor27::CornerMode::SingleFrame : o.mode);
     if (still) image = cv::imread(o.source.string(), cv::IMREAD_COLOR);
     else if (cap.open(o.source.string())) cap.read(image);
     if (image.empty()) throw std::runtime_error("Cannot decode input");
