@@ -1,6 +1,10 @@
 {
   "cases": 576, "fitted": 576, "corners": 2304,
-  "mean_px": 0.157177, "p95_px": 0.360921, "max_px": 0.801383,
+  "mean_px": 0.156708, "p95_px": 0.352932, "max_px": 0.796892,
   "p95_reprojection_rms_px": 0.284291, "p95_relative_depth_error": 0.00376257,
-  "missing_edge_cases": 576, "false_fits": 0
+  "missing_edge_cases": 576, "false_fits": 0,
+  "dim_edge_cases": 576, "dim_edge_fitted": 550,
+  "dim_edge_p95_px": 0.432478, "dim_edge_max_px": 1.55447, "dim_edge_p95_relative_depth_error": 0.00561923,
+  "noisy_missing_edge_cases": 576, "noisy_false_fits": 0,
+  "wrong_color_edge_cases": 576, "wrong_color_false_fits": 0
 }

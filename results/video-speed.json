@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "os": "Windows x64",
   "cpu": "AMD Ryzen 7 8845H w/ Radeon 780M Graphics",
   "compiler": "MSVC 19.43, Release",
@@ -15,56 +15,56 @@
     {
       "run": 1,
       "color": "both",
-      "seconds": 7.141917,
-      "throughput_fps": 125.737,
+      "seconds": 7.751433,
+      "throughput_fps": 115.85,
       "frames": 898,
-      "four_point_fits": 914,
-      "video_bytes": 13771966
+      "four_point_fits": 1010,
+      "video_bytes": 13807248
     },
     {
       "run": 1,
       "color": "red",
-      "seconds": 6.001724,
-      "throughput_fps": 149.624,
+      "seconds": 6.424278,
+      "throughput_fps": 139.782,
       "frames": 898,
-      "four_point_fits": 914,
-      "video_bytes": 13771966
+      "four_point_fits": 1010,
+      "video_bytes": 13807248
     },
     {
       "run": 2,
       "color": "both",
-      "seconds": 7.495879,
-      "throughput_fps": 119.799,
+      "seconds": 7.699945,
+      "throughput_fps": 116.624,
       "frames": 898,
-      "four_point_fits": 914,
-      "video_bytes": 13771966
+      "four_point_fits": 1010,
+      "video_bytes": 13807248
     },
     {
       "run": 2,
       "color": "red",
-      "seconds": 6.345907,
-      "throughput_fps": 141.509,
+      "seconds": 6.402445,
+      "throughput_fps": 140.259,
       "frames": 898,
-      "four_point_fits": 914,
-      "video_bytes": 13771966
+      "four_point_fits": 1010,
+      "video_bytes": 13807248
     },
     {
       "run": 3,
       "color": "both",
-      "seconds": 7.112126,
-      "throughput_fps": 126.263,
+      "seconds": 8.128292,
+      "throughput_fps": 110.478,
       "frames": 898,
-      "four_point_fits": 914,
-      "video_bytes": 13771966
+      "four_point_fits": 1010,
+      "video_bytes": 13807248
     },
     {
       "run": 3,
       "color": "red",
-      "seconds": 6.161347,
-      "throughput_fps": 145.747,
+      "seconds": 6.483376,
+      "throughput_fps": 138.508,
       "frames": 898,
-      "four_point_fits": 914,
-      "video_bytes": 13771966
+      "four_point_fits": 1010,
+      "video_bytes": 13807248
     }
   ],
   "commands": [

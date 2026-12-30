@@ -54,6 +54,30 @@ void checkPhoto(Detector& detector, const cv::Mat& photo) {
             "Submatrix coordinates or border handling");
 }
 
+void checkShadows(Detector& detector, const cv::Mat& photo) {
+    // A bright panel must not hide a second panel of the same color.
+    for (auto color : {Color::Red, Color::Blue}) {
+        cv::Mat chip = photo(cv::Rect(246, 299, 83, 73)).clone();
+        if (color == Color::Blue) cv::cvtColor(chip, chip, cv::COLOR_BGR2RGB);
+        for (double gain : {0.18, 0.20, 0.24, 0.258, 0.27})
+        for (int shift = 0; shift < 16; ++shift) {
+            cv::Mat scene(135, 259, CV_8UC3, cv::Scalar::all(13));
+            const cv::Point pos(shift, 2 * shift);
+            chip.convertTo(scene(cv::Rect(pos, chip.size())), CV_8U, gain);
+            chip.copyTo(scene(cv::Rect(145, 42, chip.cols, chip.rows)));
+            const auto plates = detector.detect(scene);
+            require(plates.size() == 2, "Bright panel hid a dim panel");
+            int dim = 0;
+            for (const auto& p : plates) {
+                require(p.color == color && p.label == Label::One && p.points.size() == 4,
+                        "Mixed exposure lost color, number or corners");
+                dim += cv::norm(p.center - cv::Point2f(pos) - cv::Point2f(40, 38)) < 3;
+            }
+            require(dim == 1, "Dim panel missing or duplicated");
+        }
+    }
+}
+
 void checkColors(Detector& detector, const cv::Mat& photo) {
     const auto patch = photo(cv::Rect(246, 299, 83, 73));
     cv::Mat image = cv::Mat::zeros(157, 240, CV_8UC3);
@@ -83,6 +107,7 @@ int main(int argc, char** argv) {
         require(!photo.empty(), "Photo failed to load");
         checkPhoto(detector, photo);
         checkColors(detector, photo);
+        checkShadows(detector, photo);
         for (const auto& bad : {cv::Mat(), cv::Mat(3, 4, CV_8U), cv::Mat(3, 4, CV_32FC3)}) {
             try {
                 detector.detect(bad);

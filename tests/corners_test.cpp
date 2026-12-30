@@ -24,7 +24,8 @@ void require(bool good, const char* message) {
 
 // Draw at 4x resolution, accounting for the half-pixel offset of area averaging.
 // Shorten the straight sides so the true intersections are never directly lit.
-cv::Mat render(const std::vector<cv::Point2d>& truth, Color color, int variant, int missing = -1) {
+cv::Mat render(const std::vector<cv::Point2d>& truth, Color color, int variant,
+               int missing = -1, int dim = -1, int seed = 0) {
     constexpr int scale = 4;
     cv::Mat high(208 * scale, 256 * scale, CV_8UC3, cv::Scalar::all(18));
     const auto led = color == Color::Red ? cv::Scalar(26, 48, 246) : cv::Scalar(246, 48, 26);
@@ -43,7 +44,8 @@ cv::Mat render(const std::vector<cv::Point2d>& truth, Color color, int variant, 
             cv::line(high, at(0.08), at(0.39), led, thickness, cv::LINE_AA);
             cv::line(high, at(0.53), at(0.92), led, thickness, cv::LINE_AA);
         } else {
-            cv::line(high, at(0.08), at(0.92), led, thickness, cv::LINE_AA);
+            const auto ink = i == dim ? cv::Scalar::all(18) * 0.86 + led * 0.14 : led;
+            cv::line(high, at(0.08), at(0.92), ink, thickness, cv::LINE_AA);
         }
         if ((i + 1) % 4 != missing)
             cv::line(high, at(0.92), pixel(b + (c - b) * 0.08), led, thickness, cv::LINE_AA);
@@ -59,10 +61,10 @@ cv::Mat render(const std::vector<cv::Point2d>& truth, Color color, int variant, 
     if (variant == 3) cv::circle(high, glyph(0.68, 0.01), 3 * thickness, {255,255,255}, cv::FILLED);
     cv::Mat frame;
     cv::resize(high, frame, {256, 208}, 0, 0, cv::INTER_AREA);
-    cv::GaussianBlur(frame, frame, {7, 7}, variant == 3 ? 1.25 : 0.65);
+    cv::GaussianBlur(frame, frame, {7, 7}, variant >= 3 ? 1.25 : 0.65);
     if (variant >= 2) {
         cv::Mat noise(frame.size(), CV_16SC3);
-        cv::RNG rng(42 + variant);
+        cv::RNG rng(42 + variant + seed);
         rng.fill(noise, cv::RNG::NORMAL, 0, 4);
         cv::add(frame, noise, frame, cv::noArray(), CV_8UC3);
     }
@@ -91,11 +93,36 @@ double p95(std::vector<double> values) {
     return values.at(size_t(std::ceil(values.size() * 0.95)) - 1);
 }
 
+void checkOrigin(const cv::Matx33d& front) {
+    // With an off-axis, tilted plate, translation should describe the rim
+    // center in camera coordinates, even if the pixel origin is shifted.
+    cv::Matx33d tilt;
+    cv::Rodrigues(cv::Vec3d(0.1, 0.7, -0.1), tilt);
+    cv::Vec3d rotation;
+    cv::Rodrigues(tilt * front, rotation);
+    const cv::Vec3d center(0.045, -0.02, 0.50);
+    std::vector<cv::Point2d> image;
+    cv::projectPoints(model, rotation, center, K, D, image);
+    std::vector<cv::Point2f> points(image.begin(), image.end());
+    const auto poses = rim_pnp::solve(points, K, D, W, H);
+    require(!poses.empty() && cv::norm(poses.front().tvec_m - center) < 1e-5, "Wrong model origin");
+    const cv::Point2f shift = std::accumulate(points.begin(), points.end(), cv::Point2f{}) * 0.25f;
+    for (auto& p : points) p -= shift;
+    auto shifted = K;
+    shifted(0, 2) -= shift.x;
+    shifted(1, 2) -= shift.y;
+    const auto relative = rim_pnp::solve(points, shifted, D, W, H);
+    require(!relative.empty() && cv::norm(relative.front().tvec_m - center) < 1e-5,
+            "Pixel origin changed the recovered pose");
+}
+
 void test() {
     cv::setNumThreads(1);
     const cv::Matx33d front(0, -1, 0, 0, 0, -1, 1, 0, 0);
+    checkOrigin(front);
     int n = 0, accepted = 0, missing = 0, falseFits = 0;
-    std::vector<double> errors, depths, reprojections;
+    std::vector<double> errors, depths, reprojections, dimErrors, dimDepths;
+    int dimCases = 0, noisyFalseFits = 0, glareFalseFits = 0;
     for (const auto color : {Color::Red, Color::Blue})
     for (int height : {32, 56, 96, 136})
     for (double yaw : {-55., -30., -10., 0., 22., 48.})
@@ -107,6 +134,29 @@ void test() {
         const cv::Vec3d t(0.004, -0.002, K(1, 1) * H / height);
         std::vector<cv::Point2d> truth;
         cv::projectPoints(model, r, t, K, D, truth);
+        // Use identical blur and sensor noise for each dim/absent edge pair.
+        // Keep the candidate fixed so a shift in contour bounds cannot hide a false fit.
+        for (int side = 0; side < 4; ++side) {
+            ++dimCases;
+            const auto frame = render(truth, color, 4, -1, side, dimCases);
+            auto plate = candidate(frame, color);
+            if (fitRimCorners(frame, plate)) {
+                require(plate.points.size() == 4 && plate.min_inliers >= 22, "Weak rim support");
+                for (int j = 0; j < 4; ++j)
+                    dimErrors.push_back(cv::norm(cv::Point2d(plate.points[j]) - truth[j]));
+                const auto poses = rim_pnp::solve(plate.points, K, D, W, H);
+                require(!poses.empty(), "Missing dim-edge pose");
+                dimDepths.push_back(std::abs(poses.front().tvec_m[2] / t[2] - 1));
+            }
+            auto broken = render(truth, color, 4, side, -1, dimCases);
+            if (fitRimCorners(broken, plate)) ++noisyFalseFits;
+            // A yellow or cyan reflection has high R-B or B-R but no team dominance.
+            const auto glare = color == Color::Red ? cv::Scalar(25, 180, 180) : cv::Scalar(180, 180, 25);
+            const auto a = truth[side], b = truth[(side + 1) % 4];
+            cv::line(broken, a * 0.9 + b * 0.1, b * 0.9 + a * 0.1,
+                     glare, std::max(1, height / 32), cv::LINE_AA);
+            if (fitRimCorners(broken, plate)) ++glareFalseFits;
+        }
         for (int variant = 0; variant < 4; ++variant) {
             ++n;
             const auto frame = render(truth, color, variant);
@@ -134,18 +184,29 @@ void test() {
             depths.push_back(std::abs(poses.front().tvec_m[2] / t[2] - 1));
         }
     }
-    require(accepted > 0, "No corner fits");
+    require(accepted > 0 && !dimErrors.empty(), "No corner fits");
     const auto mean = std::accumulate(errors.begin(), errors.end(), 0.) / errors.size();
     std::cout << "{\n  \"cases\": " << n << ", \"fitted\": " << accepted
               << ", \"corners\": " << errors.size() << ",\n  \"mean_px\": " << mean
               << ", \"p95_px\": " << p95(errors) << ", \"max_px\": " << *std::max_element(errors.begin(), errors.end())
               << ",\n  \"p95_reprojection_rms_px\": " << p95(reprojections)
               << ", \"p95_relative_depth_error\": " << p95(depths)
-              << ",\n  \"missing_edge_cases\": " << missing << ", \"false_fits\": " << falseFits << "\n}\n";
+              << ",\n  \"missing_edge_cases\": " << missing << ", \"false_fits\": " << falseFits
+              << ",\n  \"dim_edge_cases\": " << dimCases << ", \"dim_edge_fitted\": " << dimDepths.size()
+              << ",\n  \"dim_edge_p95_px\": " << p95(dimErrors)
+              << ", \"dim_edge_max_px\": " << *std::max_element(dimErrors.begin(), dimErrors.end())
+              << ", \"dim_edge_p95_relative_depth_error\": " << p95(dimDepths)
+              << ",\n  \"noisy_missing_edge_cases\": " << dimCases << ", \"noisy_false_fits\": " << noisyFalseFits
+              << ",\n  \"wrong_color_edge_cases\": " << dimCases << ", \"wrong_color_false_fits\": " << glareFalseFits << "\n}\n";
     require(accepted >= 0.93 * n && p95(errors) < 1 && *std::max_element(errors.begin(), errors.end()) < 3,
             "Poor corner accuracy or coverage");
     require(p95(depths) < 0.03 && p95(reprojections) < 1, "Poor synthetic pose");
     require(missing > 0 && !falseFits, "Inferred a missing edge");
+    require(!noisyFalseFits, "Inferred a missing edge in noise");
+    require(!glareFalseFits, "Mistook a yellow or cyan stripe for a team LED");
+    require(dimDepths.size() >= 0.90 * dimCases && p95(dimErrors) < 1 && p95(dimDepths) < 0.03 &&
+            *std::max_element(dimErrors.begin(), dimErrors.end()) < 3,
+            "Poor dim-edge coverage or pose");
     require(rim_pnp::solve({}, K, D, W, H).empty(), "Invalid quad yielded a pose");
 }
 }  // namespace

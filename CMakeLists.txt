@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(armor27_hl VERSION 0.6.0 LANGUAGES CXX)
+project(armor27_hl VERSION 0.6.1 LANGUAGES CXX)
 
 option(ARMOR27_CLASSIFIER_ONLY "Build without the full-frame detector" OFF)
 set(armor27_standalone OFF)
