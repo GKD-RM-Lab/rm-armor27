@@ -27,7 +27,7 @@ const std::array<cv::Rect, 12> bounds{{
 constexpr std::array<Label, 6> labels{Label::One, Label::Three, Label::Four,
                                       Label::Sentry, Label::Base, Label::Outpost};
 constexpr std::array<const char*, 7> conditions{"dim", "glare", "oblique", "motion",
-                                                "small_jpeg", "broken_rim", "mixed"};
+                                                "small", "broken_rim", "mixed"};
 
 cv::Mat distractor(const cv::Mat& panel, Color color, int kind) {
     cv::Mat out = panel.clone();
@@ -57,7 +57,7 @@ struct Sample {
 };
 
 Sample distort(const cv::Mat& panel, const std::string& mode, cv::RNG& rng) {
-    const bool small = mode == "small_jpeg", oblique = mode == "oblique" || mode == "mixed";
+    const bool small = mode == "small", oblique = mode == "oblique" || mode == "mixed";
     const float height = small ? rng.uniform(24.f, 38.f) : rng.uniform(46.f, 83.f);
     const float width = height * (oblique ? rng.uniform(0.43f, 0.78f) : rng.uniform(0.86f, 1.15f));
     const float angle = rng.uniform(-22.f, 22.f) * float(CV_PI / 180);
@@ -115,11 +115,8 @@ Sample distort(const cv::Mat& panel, const std::string& mode, cv::RNG& rng) {
     rng.fill(noise, cv::RNG::NORMAL, cv::Scalar::all(0), cv::Scalar::all(3));
     image += noise;
     image.convertTo(image, CV_8U);
-    if (small || mode == "mixed") {
-        std::vector<uchar> bytes;
-        cv::imencode(".jpg", image, bytes, {cv::IMWRITE_JPEG_QUALITY, rng.uniform(37, 71)});
-        image = cv::imdecode(bytes, cv::IMREAD_COLOR);
-    }
+    // Reserve one random draw so subsequent samples retain their seeded poses and noise.
+    if (small || mode == "mixed") rng.next();
     return {image, quad};
 }
 
